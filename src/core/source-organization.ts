@@ -9,9 +9,13 @@ export interface SourceFolder {
 	createdAt: string;
 	/** Original picker-relative directory, retained through renames/moves. */
 	importPath?: string;
+	/** Study order among its siblings (see `compareStudyOrder`). Absent = by activity. */
+	order?: number;
 }
 export interface SourcePlacement {
 	folderId: string | null;
+	/** Study order inside `folderId`; dropped when the source moves to another folder. */
+	order?: number;
 	/** Imported-file display override only; chat titles live in ChatStore. */
 	name?: string;
 }
@@ -51,6 +55,15 @@ export const emptySourceOrganization = (): SourceOrganization => ({ version: 1, 
 export const placementOf = (state: SourceOrganization, id: string): SourcePlacement | undefined =>
 	Object.hasOwn(state.placements, id) ? state.placements[id] : undefined;
 
+const validOrder = (value: unknown): boolean => value === undefined || (typeof value === "number" && Number.isFinite(value));
+
+/** Siblings of a divided study keep their study order, ahead of siblings without
+ * one. 0 = no opinion: the caller's own order (recent activity) decides. */
+export function compareStudyOrder(a: number | undefined, b: number | undefined): number {
+	if (a === undefined || b === undefined) return a === b ? 0 : a === undefined ? 1 : -1;
+	return a - b;
+}
+
 export function folderIsEmpty(state: SourceOrganization, id: string, sourceIds: ReadonlySet<string>): boolean {
 	return !state.folders.some((f) => f.parentId === id)
 		&& ![...sourceIds].some((sourceId) => placementOf(state, sourceId)?.folderId === id);
@@ -79,14 +92,14 @@ export function parseSourceOrganization(raw: unknown): SourceOrganization {
 	for (const f of r.folders) {
 		if (!f || typeof f.id !== "string" || !f.id || ids.has(f.id) || typeof f.name !== "string" || !f.name.trim()
 			|| (f.parentId !== null && typeof f.parentId !== "string") || typeof f.createdAt !== "string"
-			|| (f.importPath !== undefined && typeof f.importPath !== "string")) return fail();
+			|| (f.importPath !== undefined && typeof f.importPath !== "string") || !validOrder(f.order)) return fail();
 		ids.add(f.id);
 	}
 	const state = r as SourceOrganization;
 	for (const f of state.folders) if (!canMoveFolder(state, f.id, f.parentId)) return fail();
 	for (const p of Object.values(state.placements)) {
 		if (!p || typeof p !== "object" || (p.folderId !== null && !ids.has(p.folderId))
-			|| (p.name !== undefined && (typeof p.name !== "string" || !p.name.trim()))) return fail();
+			|| (p.name !== undefined && (typeof p.name !== "string" || !p.name.trim())) || !validOrder(p.order)) return fail();
 	}
 	return state;
 }
@@ -119,7 +132,10 @@ export function applyOrganizationAction(state: SourceOrganization, action: Exclu
 	}
 	if (action.action === "move" && action.kind === "source") {
 		if (!sourceIds.has(action.id)) throw new Error("Source no longer exists.");
-		next.placements = { ...next.placements, [action.id]: { ...placementOf(next, action.id), folderId: action.parentId } };
+		const placed: SourcePlacement = { ...placementOf(next, action.id), folderId: action.parentId };
+		// The study order belongs to the folder being left.
+		if (placementOf(next, action.id)?.folderId !== action.parentId) delete placed.order;
+		next.placements = { ...next.placements, [action.id]: placed };
 		return next;
 	}
 	const folder = next.folders.find((f) => f.id === action.id);
@@ -127,6 +143,7 @@ export function applyOrganizationAction(state: SourceOrganization, action: Exclu
 	if (action.action === "rename-folder") folder.name = action.name;
 	else if (action.action === "move") {
 		if (!canMoveFolder(next, action.id, action.parentId)) throw new Error("A folder cannot be moved into itself or its descendants.");
+		if (folder.parentId !== action.parentId) delete folder.order;
 		folder.parentId = action.parentId;
 	} else {
 		if (!folderIsEmpty(next, action.id, sourceIds)) throw new Error("Only empty folders can be removed. Move their entries out first.");
