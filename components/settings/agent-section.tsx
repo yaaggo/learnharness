@@ -64,6 +64,7 @@ import {
 	COMPACTION_THRESHOLD_FLOOR,
 	MODEL_SLOTS,
 	QUERY_SESSIONS_TOOL,
+	STUDY_DIVISION_TOOL,
 	SEARCH_ENGINES,
 	resolveSettings,
 	isFileAccessFolder,
@@ -801,6 +802,17 @@ export function AgentSection({
 						checked={agent?.tools?.[QUERY_SESSIONS_TOOL] ?? true}
 						label="Session tools"
 						onChange={(on) => onSectionChange(composeTool(agent, QUERY_SESSIONS_TOOL, on))}
+					/>
+				</SettingsRow>
+				<SettingsRow
+					label="Study division"
+					hint="Lets the tutor offer to divide a large study into folders and sessions. Nothing is created without your confirmation."
+					testid="study-division-row"
+				>
+					<Toggle
+						checked={agent?.tools?.[STUDY_DIVISION_TOOL] ?? true}
+						label="Study division"
+						onChange={(on) => onSectionChange(composeTool(agent, STUDY_DIVISION_TOOL, on))}
 					/>
 				</SettingsRow>
 				{/* The quizzing mechanic (owner 2026-09-27): segmented — exactly one

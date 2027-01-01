@@ -468,6 +468,17 @@ function projectMarker(marker: LhMarkerMessage, messageIndex: number, out: LhVie
 			});
 			return;
 		}
+		case "study-division": {
+			// Only a created session opens with a card. In the divided
+			// conversation the proposal card itself shows what was created.
+			if ((marker.details as { role?: unknown } | null)?.role !== "part") return;
+			out.push({
+				id: marker.id,
+				role: "user",
+				parts: [{ type: "data-study-part", id: `sp_${marker.id}`, data: marker.details }],
+			});
+			return;
+		}
 		case "probe-handoff": {
 			out.push({
 				id: marker.id,

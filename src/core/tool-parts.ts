@@ -50,7 +50,7 @@ export function posedPluginQuestionOfPart(part: { pluginQuestion?: unknown }): P
  *  exact input the boundary accepted — an invisible pending quiz and a
  *  learner lockout. Every display parse converts first, exactly like the
  *  boundary; Convert mutates, so the input is cloned before touching. */
-function boundaryParse<T>(schema: TSchema, input: unknown): T | undefined {
+export function boundaryParse<T>(schema: TSchema, input: unknown): T | undefined {
 	if (typeof input !== "object" || input === null) return undefined;
 	const converted = structuredClone(input);
 	Value.Convert(schema, converted);

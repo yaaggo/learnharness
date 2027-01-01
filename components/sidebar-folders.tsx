@@ -40,6 +40,12 @@ export function SidebarFolderRule({ depth, edge }: { depth: number; edge: "top" 
 }
 
 const OPEN_FOLDERS_KEY = "lh:sidebar-open-folders";
+const OPEN_FOLDER_EVENT = "lh:sidebar-open-folder";
+
+/** Show a folder's contents from outside the sidebar (a study just created). */
+export function openSidebarFolder(id: string): void {
+	window.dispatchEvent(new CustomEvent(OPEN_FOLDER_EVENT, { detail: id }));
+}
 
 /** The sidebar's own open/closed folders, remembered on this device. */
 export function useOpenFolders() {
@@ -59,6 +65,11 @@ export function useOpenFolders() {
 			return next;
 		});
 	}, []);
+	useEffect(() => {
+		const open = (event: Event) => { const id = (event as CustomEvent<unknown>).detail; if (typeof id === "string") setOpen(id, true); };
+		window.addEventListener(OPEN_FOLDER_EVENT, open);
+		return () => window.removeEventListener(OPEN_FOLDER_EVENT, open);
+	}, [setOpen]);
 	return { openFolders, setOpen };
 }
 

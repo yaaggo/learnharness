@@ -66,6 +66,10 @@ export interface ChatStore {
 	createChat(title: string, kind?: "practice"): SavedChatRecord;
 	/** Persist a new plugin chat using the host-resolved binding. */
 	createChat(title: string, kind: PluginSessionKindId, binding: ChatSessionKindBinding): SavedChatRecord;
+	/** Persist a native chat whose first write already holds its opening context
+	 * and settings. The caller owns the id: an id already saved is returned as
+	 * it is, never overwritten, so a repeated creation finds the first one. */
+	createSeededChat(seed: { id: string; title: string; kind?: "practice"; messages: LhMessage[]; settings?: ChatSettings }): SavedChatRecord;
 	/** The full record, or null if unknown id / corrupt file. */
 	getChat(id: string): StoredChatRecord | null;
 	/** Local provider resume cache; absent clears it without changing activity. */

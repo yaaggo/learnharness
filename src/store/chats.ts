@@ -97,6 +97,22 @@ function createChat(title: string, kind?: "practice" | PluginSessionKindId, bind
 	return saved;
 }
 
+function createSeededChat(seed: Parameters<ChatStore["createSeededChat"]>[0]): SavedChatRecord {
+	if (fs.existsSync(chatFile(seed.id))) {
+		const existing = getChat(seed.id);
+		if (!existing) throw new Error(`Chat ${seed.id} exists but cannot be read`);
+		return existing;
+	}
+	const now = new Date().toISOString();
+	fs.mkdirSync(PATHS.chats, { recursive: true });
+	const saved = writeChat({
+		id: seed.id, title: seed.title.trim() || "Untitled session", createdAt: now, updatedAt: now, messages: seed.messages,
+		...(seed.kind ? { kind: seed.kind } : {}), ...(seed.settings ? { settings: seed.settings } : {}),
+	});
+	emit("chats-changed", {});
+	return saved;
+}
+
 interface StoredChatWithSideResume extends StoredChatRecord { sideChats?: StoredSideChatThread[] }
 const publicSide = ({ antigravityResume: _native, ...thread }: StoredSideChatThread): SideChatThread => thread;
 function publicChat(record: StoredChatWithSideResume): StoredChatRecord {
@@ -480,6 +496,7 @@ function saveSideAntigravityResume(id: string, thread: SideChatThread, expected:
 
 export const chatStore: ChatStore = {
 	createChat,
+	createSeededChat,
 	getChat,
 	listChats,
 	saveAntigravityResume,

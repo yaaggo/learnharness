@@ -15,7 +15,7 @@ import {
 import { CUSTOM_PROVIDER } from "../core/auth-keys.ts";
 import { PATHS } from "../../config.ts";
 import { APP_IDENTITY, piEngineFor, type PiEngine } from "./models.ts";
-import { effectivePromptSegments, referencedPromptTexts, SAVED_SESSION_EVIDENCE_SEGMENT } from "./prompt-segments.ts";
+import { effectivePromptSegments, referencedPromptTexts, SAVED_SESSION_EVIDENCE_SEGMENT, STUDY_DIVISION_SEGMENT } from "./prompt-segments.ts";
 import {
 	askUserQuestionTool,
 	createFreeTools,
@@ -33,13 +33,14 @@ import type { PluginSelectedProblemSnapshot } from "../core/plugin-problems.ts";
 import { PracticeTargetLedger, type PracticeTargetSource } from "./practice-targets.ts";
 import { healToolRecord, withArgumentHeal } from "./tools/heal.ts";
 import { sendToUserApplies, sendToUserTool } from "./tools/send-to-user.ts";
+import { studyDivisionTool } from "./tools/study-division.ts";
 import { createQuerySessionsTool } from "./tools/query-sessions.ts";
 import { createGrepSessionsTool, GREP_SESSIONS_TOOL } from "./tools/grep-sessions.ts";
 import type { SessionMemory } from "../core/session-evidence.ts";
 import { makeNarrationGuard, narrationGuardApplies, SEND_TO_USER_DELIVERY_RULE } from "./narration-guard.ts";
 import { createReadTool, readTool } from "./tools/read.ts";
 import { quizInputObject, quizInputProblems } from "../core/question-core.ts";
-import { QUERY_SESSIONS_TOOL, QUESTION_TOOLS, TOGGLEABLE_TOOLS, type EnabledTools } from "../core/pending.ts";
+import { QUERY_SESSIONS_TOOL, QUESTION_TOOLS, STUDY_DIVISION_TOOL, TOGGLEABLE_TOOLS, type EnabledTools } from "../core/pending.ts";
 import type { PluginSessionKindPrompt, PluginToolContext } from "../core/plugins.ts";
 import type { ChatKind } from "../core/contracts/chat.ts";
 import { applySessionKindToolDelta, type PreparedPluginSessionKind, type SessionKindPhase } from "../core/plugin-session-kinds.ts";
@@ -79,7 +80,7 @@ export type AgentKind = SessionKindPhase;
 /** Reserve conversation builtins even when role/mechanics/settings gates hide them.
  * New builtin names must join this catalog; actual turn tools are reserved too. */
 export const CONVERSATION_TOOL_NAMES = Object.freeze([
-	...QUESTION_TOOLS, ...TOGGLEABLE_TOOLS, QUERY_SESSIONS_TOOL, GREP_SESSIONS_TOOL, "probe_done", "read", "ls", "find", "grep",
+	...QUESTION_TOOLS, ...TOGGLEABLE_TOOLS, QUERY_SESSIONS_TOOL, GREP_SESSIONS_TOOL, STUDY_DIVISION_TOOL, "probe_done", "read", "ls", "find", "grep",
 	"plan_init", "list_sessions", "list_propositions", "problem", "conclude", sendToUserTool.name,
 ] as const);
 
@@ -101,10 +102,10 @@ function sessionEvidenceDefaults(phase: SessionKindPhase, enabled: boolean, delt
 
 /** Compose source/override segments in discovery order. Tool-gated doctrine
  * follows actual registration, including any override at that segment key. */
-export function composeInstructions(kind: AgentKind, switches?: Record<string, boolean>, hasSessionMemory = false): string {
+export function composeInstructions(kind: AgentKind, switches?: Record<string, boolean>, hasSessionMemory = false, dividesStudies = false): string {
 	const segments = effectivePromptSegments(kind, switches ?? {});
 	return segments
-		.filter(segment => hasSessionMemory || segment.path !== SAVED_SESSION_EVIDENCE_SEGMENT)
+		.filter(segment => (hasSessionMemory || segment.path !== SAVED_SESSION_EVIDENCE_SEGMENT) && (dividesStudies || segment.path !== STUDY_DIVISION_SEGMENT))
 		.map((s) => (s.enabled ? s.overrideText! : s.sourceText))
 		.map((t) => t.trim())
 		.filter(Boolean)
@@ -122,7 +123,8 @@ export function composeSessionKindInstructions(
 	// The fragment teaches both tools. Apply the same effective default-tool
 	// selection here (including for compaction's estimate) as in the registry.
 	const hasEvidencePair = sessionEvidenceDefaults(phase, evidence?.enabled === true, evidence?.toolDelta).length === SESSION_EVIDENCE_DEFAULTS.length;
-	const allowsSegment = (path: string) => hasEvidencePair || path !== SAVED_SESSION_EVIDENCE_SEGMENT;
+	// Plugin kinds own their scope: no study division tool, so no doctrine for it.
+	const allowsSegment = (path: string) => (hasEvidencePair || path !== SAVED_SESSION_EVIDENCE_SEGMENT) && path !== STUDY_DIVISION_SEGMENT;
 	let texts: string[];
 	if (typeof prompt === "string") {
 		const shared = effectivePromptSegments(phase, switches).filter((s) => s.shared && allowsSegment(s.path));
@@ -205,6 +207,8 @@ export interface AgentBuildOptions {
 	toolToggles?: EnabledTools;
 	/** Host read ports supplied together, only for main session turns. */
 	sessionMemory?: SessionMemory;
+	/** The host can create a divided study's sessions (main session turns only). */
+	studyDivision?: boolean;
 	/** Per-segment system-prompt override SWITCHES (the settings record's
 	 *  agent.prompts map, absent key = off — same keys the settings routes
 	 *  and effectivePromptSegments use). Provided → the prompt composes
@@ -395,6 +399,10 @@ function baseAgentOptions(kind: AgentKind, opts: AgentBuildOptions, tools: Agent
 	const memory = opts.tools === undefined && opts.chatId && opts.toolToggles?.[QUERY_SESSIONS_TOOL] !== false
 		? opts.sessionMemory : undefined;
 	const evidenceTools = memory ? sessionEvidenceDefaults(kind, true, kindTools).map(tool => tool.create(memory)) : [];
+	// Dividing a study is for ordinary lessons: practice, free and plugin kinds
+	// keep the scope they were opened with.
+	const dividesStudies = opts.tools === undefined && !!opts.chatId && !!opts.studyDivision && sessionKindId === "teach" &&
+		(kind === "prober" || kind === "teacher") && opts.toolToggles?.[STUDY_DIVISION_TOOL] !== false;
 	const builtinTools = [
 		...phaseTools.map((tool) => tool.name === "read" && tool.execute === readTool.execute
 			? { ...tool, execute: createReadTool(engine.model).execute as AgentTool<any>["execute"] }
@@ -403,12 +411,13 @@ function baseAgentOptions(kind: AgentKind, opts: AgentBuildOptions, tools: Agent
 			? [withArgumentHeal(sendToUserTool)]
 			: []),
 		...evidenceTools,
+		...(dividesStudies ? [studyDivisionTool] : []),
 	];
 	const kindPrompt = opts.sessionKind?.prompts?.[kind];
 	const composedPrompt = kindPrompt !== undefined
 		? composeSessionKindInstructions(kind, kindPrompt, opts.promptSwitches, { enabled: !!memory, toolDelta: kindTools })
-		: opts.promptSwitches || memory
-			? composeInstructions(kind, opts.promptSwitches, evidenceTools.length === SESSION_EVIDENCE_DEFAULTS.length)
+		: opts.promptSwitches || memory || dividesStudies
+			? composeInstructions(kind, opts.promptSwitches, evidenceTools.length === SESSION_EVIDENCE_DEFAULTS.length, dividesStudies)
 			: composedInstructions[kind]!;
 	const builtinPrompt = narrationGuard ? `${composedPrompt}\n\n---\n\n${SEND_TO_USER_DELIVERY_RULE}` : composedPrompt;
 	const contributions = opts.tools === undefined && opts.chatId && opts.pluginContributions
