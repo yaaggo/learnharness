@@ -1403,7 +1403,7 @@ Async cleanup is supported. Errors/missing renderers fall back to readable sourc
 Fence hooks participate in shared extensible Markdown, but not `mountMarkdown`.
 The host adds a **Copy source** corner outside the plugin mount in the transcript.
 It copies the complete Markdown fence, including its language and metadata.
-Built-in Mermaid/dedicated/hidden tool claims stay reserved; collisions report errors.
+Built-in `mermaid`, `sim` and dedicated/hidden tool claims stay reserved; collisions report errors.
 Producer identity is metadata, not a sandbox preventing cross-plugin tool presentation.
 Use safe text/trusted assets, never unsanitized model HTML. A renderer does not create
 pending learner input: use the dedicated question/problem APIs for that.

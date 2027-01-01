@@ -1,6 +1,7 @@
 "use client";
 
 import { ToolContentResponse } from "@/components/ai-elements/message";
+import { ProblemReleasedContext, SimulationLockContext } from "@/components/simulation/lock";
 import { StatusBadge } from "@/components/ui/status-badge";
 import type { ArtifactPartProps } from "@/src/core";
 
@@ -20,7 +21,7 @@ import type { ArtifactPartProps } from "@/src/core";
  *   language in a faint user-side shell, never collapsible.
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { ThinkingBlock } from "@/components/thinking-block";
@@ -65,11 +66,12 @@ export function ProblemCard({ part }: ArtifactPartProps) {
 	// renders — only the call's statement.
 	const input = (part.input ?? {}) as { statement?: string };
 	const statement = typeof input.statement === "string" ? input.statement : "";
+	const released = useContext(ProblemReleasedContext)(part.toolCallId);
 	return (
 		<div data-testid="problem-card" className="lh-card-enter rounded-xl border bg-card p-4">
 			<div className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Problem</div>
 			<div className="lh-prose text-[15px]">
-				<ToolContentResponse>{statement}</ToolContentResponse>
+				<SimulationLockContext.Provider value={released ? false : "problem"}><ToolContentResponse>{statement}</ToolContentResponse></SimulationLockContext.Provider>
 			</div>
 		</div>
 	);

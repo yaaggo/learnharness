@@ -46,6 +46,7 @@ export * from "./math-delims.ts";
 // pure logic, browser-safe.
 export * from "./native-messages.ts";
 export * from "./study-division.ts";
+export * from "./simulation.ts";
 export * from "./random-id.ts";
 export { copyImmutableData } from "./immutable-data.ts";
 export * from "./compaction.ts";

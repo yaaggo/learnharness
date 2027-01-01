@@ -11,6 +11,8 @@ export { projectChatClientMessages, projectNativePoseMessages } from "./antigrav
 export * from "./graph.ts";
 export * from "./source-organization.ts";
 export { studyDivision, StudyDivisionError } from "./study-division.ts";
+export { runSimulation } from "./simulation-sql.ts";
+export { SimulationError } from "../core/simulation.ts";
 export * from "./source-deletion.ts";
 export { NotesImportError } from "../agent/subagents/extraction.ts";
 export { convertPdf } from "../agent/subagents/pdf-ops.ts";

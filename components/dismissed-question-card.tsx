@@ -1,6 +1,7 @@
 "use client";
 
 import { ToolContentResponse } from "@/components/ai-elements/message";
+import { SimulationLockContext } from "@/components/simulation/lock";
 import { AnsweredOptionRow, ANSWERED_OPTION_LIST } from "@/components/question-option-presentation";
 import { QUESTION_NEUTRAL_STATUS_COLOR, QUESTION_TRANSCRIPT_CARD, QuestionDisclosure, QuestionTranscriptPrompt } from "@/components/question-transcript-presentation";
 import { TranscriptChevron, TranscriptSummary } from "@/components/transcript-entry";
@@ -28,7 +29,8 @@ export function DismissedQuestionCard({ label, question, details, options, expla
 				<StatusBadge text="Dismissed" color={QUESTION_NEUTRAL_STATUS_COLOR} />
 				<TranscriptChevron className="ml-auto motion-safe:transition-[color,rotate] group-hover/dismissed:text-foreground group-focus-visible/dismissed:text-foreground" />
 			</TranscriptSummary>
-			<div className="px-4 pb-4 [&>*:last-child]:mb-0">
+			{/* Dismissed is not answered: a simulation keeps its run hidden. */}
+			<SimulationLockContext.Provider value="question"><div className="px-4 pb-4 [&>*:last-child]:mb-0">
 				<QuestionTranscriptPrompt question={typeof question === "string" && question.trim() ? question : "Question text unavailable."} details={details} />
 				{!!options?.length && <div className={ANSWERED_OPTION_LIST}>
 					{options.map(({ label, description, letter }, i) => <AnsweredOptionRow key={i} selected={false} letter={letter}>
@@ -37,7 +39,7 @@ export function DismissedQuestionCard({ label, question, details, options, expla
 					</AnsweredOptionRow>)}
 				</div>}
 				{explanation && <QuestionDisclosure label="Why" text={explanation} />}
-			</div>
+			</div></SimulationLockContext.Provider>
 		</details>
 	);
 }

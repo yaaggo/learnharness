@@ -43,6 +43,8 @@ import { blurAfterPointerClick } from "@/components/focus-hygiene";
 import { chartSize, useChartFont, useSessionMermaid } from "@/components/session-overlay";
 import { Hint } from "@/components/ui/hint";
 import { BUILTIN_MERMAID_LANGUAGE, PluginCodeBlock } from "@/components/plugin-renderers";
+import { CodeSimulation } from "@/components/simulation";
+import { SIMULATION_LANGUAGE } from "@/src/core";
 
 /** Local rendering profile for host-mounted, display-only Markdown. Ordinary
  * transcript rendering (including SSR/static Streamdown) stays interactive. */
@@ -260,6 +262,8 @@ export function MarkdownCode(props: ComponentProps<"code"> & ExtraProps & { pass
 	// Remote documents use the same code presentation but never dispatch
 	// charts or third-party fence renderers.
 	if (language === BUILTIN_MERMAID_LANGUAGE && !passive) return <MermaidInline chart={source} getSource={getFence} />;
+	if (language === SIMULATION_LANGUAGE && !passive) return <CodeSimulation source={source} meta={meta} incomplete={incomplete}
+		corner={displayOnly ? undefined : <CopyCorner getText={getFence} label="Copy source" />} markdown={displayOnly ? undefined : getFence()} />;
 
 	const startMatch = /startLine=(\d+)/.exec(meta);
 	const startLine = startMatch ? Number.parseInt(startMatch[1]!, 10) : undefined;

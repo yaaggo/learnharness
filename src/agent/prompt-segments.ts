@@ -39,6 +39,9 @@ export const SAVED_SESSION_EVIDENCE_SEGMENT = `shared/${SAVED_SESSION_EVIDENCE_F
 /** Composes only where the study division tool is registered. */
 export const STUDY_DIVISION_SEGMENT = "shared/19-study-division.md";
 
+/** Composes unless the learner turned code simulations off. */
+export const SIMULATIONS_SEGMENT = "shared/41-simulations.md";
+
 /** Shared fragments the PRACTICE agent composes: the VOICE, ACCURACY,
  *  and MENTAL-MODEL chunks joined the formatting guide (owner rounds 13
  *  and the prompt-refinement round of 2026-10-07) — personality, the
@@ -46,7 +49,7 @@ export const STUDY_DIVISION_SEGMENT = "shared/19-study-division.md";
  *  every agent. The question/confidence/file mechanics stay out
  *  (practice has no such tools). */
 const PRACTICE_SHARED_FRAGMENTS = ["10-voice.md", "15-accuracy.md", "16-mental-model.md", "17-learning-evidence.md",
-	SAVED_SESSION_EVIDENCE_FILE, "35-side-conversations.md", "40-formatting.md"];
+	SAVED_SESSION_EVIDENCE_FILE, "35-side-conversations.md", "40-formatting.md", "41-simulations.md"];
 
 /** Absolute path for an override file (unchecked — validate first). */
 function overrideFileFor(segmentPath: string): string {

@@ -308,6 +308,14 @@ describe("AgentSection (thin SSR)", () => {
 		}
 	});
 
+	it("Code simulations are on until the learner turns them off", () => {
+		for (const value of [undefined, false]) {
+			const { document } = parseHTML(renderToStaticMarkup(<AgentSection agent={value === undefined ? undefined : { tools: { simulations: value } }}
+				models={undefined} graph={undefined} onSectionChange={() => true} onModelsChange={() => {}} />));
+			assert.equal(document.querySelector('[data-testid="simulations-row"] [role="switch"]')?.getAttribute("aria-checked"), String(value ?? true));
+		}
+	});
+
 	it("an overridden SLOT shows its model in the trigger, tools carry the delta", () => {
 		const html = renderToStaticMarkup(
 			<AgentSection

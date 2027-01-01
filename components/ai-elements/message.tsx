@@ -36,7 +36,8 @@ import {
   type StreamdownProps,
 } from "streamdown";
 import { mdComponents } from "@/components/md-blocks";
-import { repairMathForDisplay, transformMathDelimiters } from "@/src/core";
+import { WritingSimulationContext } from "@/components/simulation/lock";
+import { repairMathForDisplay, transformMathDelimiters, unfinishedSimulation } from "@/src/core";
 import { rehypeGluePunctuation } from "@/components/md-nobreak";
 import { gapBlanksHandlers } from "@/components/md-gap-blanks";
 
@@ -411,8 +412,12 @@ export const MessageResponse = memo(
         ? transformMathDelimiters(children)
         : children;
 
+    // Streamdown only flags an unfinished fence with isAnimating, which the
+    // transcript doesn't use.
+    const writing = renderMode === "streaming" && typeof content === "string" ? unfinishedSimulation(content) : null;
+
     return (
-      <Streamdown
+      <WritingSimulationContext.Provider value={writing}><Streamdown
         key={repairKey}
         className={cn(
           // Source Sans 3 + emphasis-color tokens on every markdown surface
@@ -429,7 +434,7 @@ export const MessageResponse = memo(
         {...props}
       >
         {content}
-      </Streamdown>
+      </Streamdown></WritingSimulationContext.Provider>
     );
   }
 );
