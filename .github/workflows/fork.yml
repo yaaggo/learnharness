@@ -5,7 +5,7 @@ name: Fork
 on:
   push:
     branches: [fork]
-    paths-ignore: ["**.md", "fork/plugins/**"]
+    paths-ignore: ["**.md", "fork/plugins/**", "fork/*.ps1"]
 
 permissions:
   contents: read

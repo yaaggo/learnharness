@@ -48,6 +48,7 @@ Write-Host "Para voltar ao oficial: feche o app e abra $volta"
 if ($Ensaio) { Write-Host "Ensaio pronto. Instalaria $novo"; return }
 $traducao = Join-Path $PSScriptRoot 'plugins\portugues-brasil'
 if (Test-Path (Join-Path $traducao 'dist\manifest.json')) { & (Join-Path $traducao 'instalar.ps1') | Out-Null; Write-Host 'Plugin de portugues atualizado.' }
-Start-Process $novo -Wait
+# -Wait esperaria tambem o app, que o instalador abre no fim.
+(Start-Process $novo -PassThru).WaitForExit()
 $app = Join-Path $env:LOCALAPPDATA 'Programs\learnharness\LearnHarness.exe'
 Write-Host "Instalado: LearnHarness $((Get-Item $app).VersionInfo.ProductVersion)"
