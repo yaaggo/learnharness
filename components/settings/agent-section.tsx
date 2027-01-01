@@ -64,6 +64,7 @@ import {
 	COMPACTION_THRESHOLD_FLOOR,
 	MODEL_SLOTS,
 	QUERY_SESSIONS_TOOL,
+	SIMULATIONS_KEY,
 	STUDY_DIVISION_TOOL,
 	SEARCH_ENGINES,
 	resolveSettings,
@@ -813,6 +814,17 @@ export function AgentSection({
 						checked={agent?.tools?.[STUDY_DIVISION_TOOL] ?? true}
 						label="Study division"
 						onChange={(on) => onSectionChange(composeTool(agent, STUDY_DIVISION_TOOL, on))}
+					/>
+				</SettingsRow>
+				<SettingsRow
+					label="Code simulations"
+					hint="Lets the tutor show code acting step by step on a small page, list, server or table. In a question, the run unlocks after you answer."
+					testid="simulations-row"
+				>
+					<Toggle
+						checked={agent?.tools?.[SIMULATIONS_KEY] ?? true}
+						label="Code simulations"
+						onChange={(on) => onSectionChange(composeTool(agent, SIMULATIONS_KEY, on))}
 					/>
 				</SettingsRow>
 				{/* The quizzing mechanic (owner 2026-09-27): segmented — exactly one

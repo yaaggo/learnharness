@@ -21,7 +21,7 @@ const DEADLINE_MS = 5_000;
 // Share admission within the server and keep the slot until the child exits.
 const state = globalThis as typeof globalThis & { __lhSessionSqlBusy?: boolean };
 
-function workerEnv(): NodeJS.ProcessEnv {
+export function workerEnv(): NodeJS.ProcessEnv {
 	const env: Record<string, string | undefined> = {};
 	for (const name of ["ELECTRON_RUN_AS_NODE", "SystemRoot", "SYSTEMROOT"]) {
 		if (process.env[name] !== undefined) env[name] = process.env[name];

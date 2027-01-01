@@ -118,6 +118,7 @@ import { nextProblemReady } from "@/components/practice-pause";
 import { PluginProblemSubmitted } from "./plugin-problem-submitted";
 import { readPluginProblemSubmission, pluginProblemById } from "@/src/core";
 import { PluginPracticeConclusion } from "./plugin-practice-conclusion";
+import { ProblemReleasedContext } from "@/components/simulation/lock";
 import { ThinkingCard, ProblemCard, type PracticeThinkingData } from "@/components/practice-cards";
 import { GraphContextCard, type GraphContextData } from "@/components/graph-context-card";
 import { StudyPartCard, type StudyPartData } from "@/components/study-part-card";
@@ -719,6 +720,13 @@ export function Chat({
 	const selectedPracticeHistory = useMemo(() => selectedPracticeHistoryOf(nativeMessages), [nativeMessages]);
 	const activeProblem = activeProblemOf(nativeMessages);
 	const activeProblemOccurrence = activeProblemOccurrenceOf(nativeMessages);
+	// A problem's simulations stay locked until it has a saved pose and is no
+	// longer the active one. A live pose not saved yet counts as open.
+	const problemReleased = useMemo(() => {
+		const posed = new Set(nativeMessages.flatMap(message => message.role === "toolResult" ? [message.toolCallId] : []));
+		const open = activeProblemOf(nativeMessages, true)?.toolCallId;
+		return (toolCallId: string) => posed.has(toolCallId) && toolCallId !== open;
+	}, [nativeMessages]);
 	const activeProblemRef = useRef(activeProblem);
 	activeProblemRef.current = activeProblem;
 	const activeProblemOccurrenceRef = useRef(activeProblemOccurrence);
@@ -2267,6 +2275,7 @@ export function Chat({
 				studies,
 			}}
 		>
+		<ProblemReleasedContext.Provider value={problemReleased}>
 		<SessionMermaidContext.Provider
 			value={{
 				openMermaid: setMermaidFocus,
@@ -2653,6 +2662,7 @@ export function Chat({
 		</SavedDispatchReturnsContext.Provider>
 		</JobsContext.Provider>
 		</SessionMermaidContext.Provider>
+		</ProblemReleasedContext.Provider>
 		{/* The BYOK setup flow (owner, 2026-09-22): one mount serves the
 		    persistent CTA, the refused-send interception, and the job cards'
 		    deep-link. Save keeps the draft in the composer — it never sends

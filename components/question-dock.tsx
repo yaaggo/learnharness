@@ -18,6 +18,7 @@ import { dispatchPluginActionShortcut } from "./plugin-shortcuts";
 import { PathInput, pathInputClassName } from "@/components/path-input";
 import { MalformedQuestion } from "@/components/malformed-question";
 import { ToolContentResponse } from "@/components/ai-elements/message";
+import { SimulationLockContext } from "@/components/simulation/lock";
 import { QuestionPreview } from "@/components/question-preview";
 import { cn } from "@/lib/utils";
 import {
@@ -929,14 +930,16 @@ function QuestionDockForm({
 				{questionCardLabel(toolName, kind, qd.questionType)}
 				{qd.mode === "multi-select" && " · select all that apply"}
 			</div>
-			<div className={QC_QUESTION}>
-				<ToolContentResponse>{qd.question}</ToolContentResponse>
-			</div>
-			{qd.context && (
-				<div className={QC_CONTEXT}>
-					<ToolContentResponse>{qd.context}</ToolContentResponse>
+			<SimulationLockContext.Provider value="question">
+				<div className={QC_QUESTION}>
+					<ToolContentResponse>{qd.question}</ToolContentResponse>
 				</div>
-			)}
+				{qd.context && (
+					<div className={QC_CONTEXT}>
+						<ToolContentResponse>{qd.context}</ToolContentResponse>
+					</div>
+				)}
+			</SimulationLockContext.Provider>
 		</div>
 	);
 	const optionList = qd.mode === "text" ? null : (
@@ -948,7 +951,7 @@ function QuestionDockForm({
 					return (
 						<QuestionOptionRow key={opt.value} multiple={qd.mode === "multi-select"} selected={isSel}
 							highlighted={i === kbdIdx} letter={letter} data-kbdrow={i} onClick={() => toggle(i)}>
-								<ToolContentResponse>{opt.label}</ToolContentResponse>
+								<SimulationLockContext.Provider value="question"><ToolContentResponse>{opt.label}</ToolContentResponse></SimulationLockContext.Provider>
 								{kind !== "quiz" && opt.description && (
 									// Option subtext renders in Source Sans 3 (owner's mockup);
 									// the "I don't know" copy stays JetBrains Mono. QUIZ options render

@@ -6,6 +6,7 @@ import { freezePluginQuestionValue, clonePluginQuestionJson, pluginQuestionOccur
 import type { PluginCleanup } from "@/src/core";
 import type { QuestionRendererRegistration } from "./plugin-manager";
 import { ToolContentResponse } from "./ai-elements/message";
+import { SIMULATION_LOCK_ATTRIBUTE, SimulationLockContext } from "./simulation/lock";
 import { ThinkingBlock } from "./thinking-block";
 import { StatusBadge } from "./ui/status-badge";
 import { readOutcomeBadge } from "./plugin-badge";
@@ -90,13 +91,13 @@ export function PluginQuestionPresentation({ snapshot, chatId, registration, ans
 		{hostBadge?.owner === owner && renderer && hostBadge.portal}
 		{/* Keep the host root attached even during fallback so a replacement
 		    generation can mount immediately; each mount still owns its child. */}
-		<div ref={root} hidden={fallback} />
+		<div ref={root} hidden={fallback} {...(answer ? {} : { [SIMULATION_LOCK_ATTRIBUTE]: "" })} />
 		{fallback && (answer
 			? <>
 				{snapshot.protocolVersion === 3 && <ToolContentResponse>{snapshot.input.question}</ToolContentResponse>}
 				<div className="whitespace-pre-wrap text-sm">{typeof answer.answer === "string" ? answer.answer : JSON.stringify(answer.answer, null, 2)}</div>
 			</>
-			: <ToolContentResponse>{snapshot.input.question}</ToolContentResponse>)}
+			: <SimulationLockContext.Provider value="question"><ToolContentResponse>{snapshot.input.question}</ToolContentResponse></SimulationLockContext.Provider>)}
 	</>;
 }
 

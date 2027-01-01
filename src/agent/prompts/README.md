@@ -15,9 +15,9 @@ Directory discovery accepts only filenames matching `^\d+-[\w.-]+\.md$` and sort
 
 The side-question base is not an editable segment (it is not listed in Settings); its shared appendix honors enabled overrides by the same keys the other agents use.
 
-Practice has its own base and doctrine. Its shared appendix is explicitly allowlisted in the loader: `10-voice.md`, `15-accuracy.md`, `16-mental-model.md`, `17-learning-evidence.md`, `18-saved-session-evidence.md`, `35-side-conversations.md` and `40-formatting.md`, in sorted order. Other shared fragments do **not** automatically enter practice. Adding a new shared fragment includes it in prober/teacher discovery, but not practice unless the allowlist changes.
+Practice has its own base and doctrine. Its shared appendix is explicitly allowlisted in the loader: `10-voice.md`, `15-accuracy.md`, `16-mental-model.md`, `17-learning-evidence.md`, `18-saved-session-evidence.md`, `35-side-conversations.md`, `40-formatting.md` and `41-simulations.md`, in sorted order. Other shared fragments do **not** automatically enter practice. Adding a new shared fragment includes it in prober/teacher discovery, but not practice unless the allowlist changes.
 
-`17-learning-evidence.md` distinguishes graph coverage from current reasoning for all three main agents. `18-saved-session-evidence.md`, including any override at that key, enters their prompts only when the shared `query_sessions` and `grep_sessions` tool gate is open. Neither fragment enters side-chat or worker prompts. `19-study-division.md` composes only with the `propose_study_division` tool: native teaching sessions, unless the learner turned Study division off.
+`17-learning-evidence.md` distinguishes graph coverage from current reasoning for all three main agents. `18-saved-session-evidence.md`, including any override at that key, enters their prompts only when the shared `query_sessions` and `grep_sessions` tool gate is open. Neither fragment enters side-chat or worker prompts. `19-study-division.md` composes only with the `propose_study_division` tool: native teaching sessions, unless the learner turned Study division off. `41-simulations.md` composes for prober, teacher and practice unless the learner turned Code simulations off; `sim` fences are text, so it gates no tool.
 
 ## Overrides and defaults
 
