@@ -36,6 +36,9 @@ const PROMPTS_DIR = path.join(PATHS.root, "src", "agent", "prompts");
 const SAVED_SESSION_EVIDENCE_FILE = "18-saved-session-evidence.md";
 export const SAVED_SESSION_EVIDENCE_SEGMENT = `shared/${SAVED_SESSION_EVIDENCE_FILE}`;
 
+/** Composes only where the study division tool is registered. */
+export const STUDY_DIVISION_SEGMENT = "shared/19-study-division.md";
+
 /** Shared fragments the PRACTICE agent composes: the VOICE, ACCURACY,
  *  and MENTAL-MODEL chunks joined the formatting guide (owner rounds 13
  *  and the prompt-refinement round of 2026-10-07) — personality, the

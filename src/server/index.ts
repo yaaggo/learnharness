@@ -10,6 +10,7 @@ export * from "./chats.ts";
 export { projectChatClientMessages, projectNativePoseMessages } from "./antigravity-pose.ts";
 export * from "./graph.ts";
 export * from "./source-organization.ts";
+export { studyDivision, StudyDivisionError } from "./study-division.ts";
 export * from "./source-deletion.ts";
 export { NotesImportError } from "../agent/subagents/extraction.ts";
 export { convertPdf } from "../agent/subagents/pdf-ops.ts";

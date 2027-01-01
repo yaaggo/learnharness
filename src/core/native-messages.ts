@@ -79,6 +79,7 @@ export interface LhMarkerMessage {
 	role: "custom";
 	customType:
 		| "graph-context"
+		| "study-division"
 		| "probe-handoff"
 		| "subagent-steer"
 		| "subagent-abort"
@@ -168,13 +169,13 @@ export function isSideQuestionMarker(m: LhMessage | AgentMessage | undefined): b
 }
 
 /** Neutral record markers that never terminate or break a trailing tool-result
- *  batch: closed side threads, compaction dividers (which land between a posed
+ *  batch: closed side threads, a created study division (written between turns), compaction dividers (which land between a posed
  *  question and its answer, or after a turn settles — #518), and UI-only plan
  *  blocks (which land after plan_init in a mixed plan_init + quiz batch). */
 export function isNeutralTailMarker(m: LhMessage | AgentMessage | undefined): boolean {
 	if ((m as { role?: string } | undefined)?.role !== "custom") return false;
 	const type = (m as LhMarkerMessage).customType;
-	return type === "side-question" || type === "side-question-told" || type === "compaction" || type === "plan-block";
+	return type === "side-question" || type === "side-question-told" || type === "compaction" || type === "plan-block" || type === "study-division";
 }
 
 function tailIgnoringNeutralMarkers<T>(messages: readonly T[]): readonly T[] {
@@ -1285,7 +1286,7 @@ export function nativeInputCause(message: AgentMessage, history: readonly AgentM
 	if (message.role === "custom") {
 		if (["probe-handoff", "subagent-steer", "subagent-abort"].includes(message.customType)) return "automatic";
 		if (["practice-thinking", "plugin-problem-submission", "practice-next"].includes(message.customType)) return "learner";
-		return ["graph-context", "plan-block", "problem-dismissed", "selected-practice-dismissed", "compaction", "side-question", "side-question-told"].includes(message.customType) ? "neutral" : "unrecognizable";
+		return ["graph-context", "study-division", "plan-block", "problem-dismissed", "selected-practice-dismissed", "compaction", "side-question", "side-question-told"].includes(message.customType) ? "neutral" : "unrecognizable";
 	}
 	if (message.role === "toolResult") {
 		const pluginAnswer = readPluginQuestionAnswer(message.details);

@@ -95,10 +95,13 @@ export const TOGGLEABLE_TOOLS = ["research", "demo", "visual", "pdf"] as const;
 
 export const QUERY_SESSIONS_TOOL = "query_sessions";
 
+/** The tutor's offer to divide a large study (core/study-division.ts). */
+export const STUDY_DIVISION_TOOL = "propose_study_division";
+
 /** Writable agent.tools keys: the job toggles, the main-session memory
- * switch, and the quizzing-mechanics switch (`explain: true` arms free
+ * switch, study division, and the quizzing-mechanics switch (`explain: true` arms free
  * recall). `quiz` itself stays mechanics-managed, not individually writable. */
-export const WRITABLE_TOOL_KEYS = [...TOGGLEABLE_TOOLS, "explain", QUERY_SESSIONS_TOOL] as const;
+export const WRITABLE_TOOL_KEYS = [...TOGGLEABLE_TOOLS, "explain", QUERY_SESSIONS_TOOL, STUDY_DIVISION_TOOL] as const;
 
 /** The resolved settings → factory seam shape (Platform wires chat-handler
  *  to pass this through from the settings record; storage and defaults are
@@ -177,6 +180,7 @@ const ACTIVITY_LABELS: Record<string, string> = {
 	pdf: "Reading a PDF…",
 	plan_init: "Drawing up the plan…",
 	probe_done: "Concluding the assessment…",
+	propose_study_division: "Dividing the study…",
 };
 
 /** The activity label for ONE running tool (owner, streaming round

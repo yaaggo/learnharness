@@ -973,8 +973,8 @@ export function createAcpFrontendAgent(base: Agent, onUsageOrOpts?: ((usage: Ass
 					requiredResults.add(message);
 				}
 				if (foundResults.size !== resultIds.size) return;
-				// A graph seed is part of the opening prompt, not a prior turn.
-				const bounded = handoff?.tutoringReplay && history.some(message => message.role !== "custom" || message.customType !== "graph-context");
+				// A graph seed or a study's session context is part of the opening prompt, not a prior turn.
+				const bounded = handoff?.tutoringReplay && history.some(message => message.role !== "custom" || (message.customType !== "graph-context" && message.customType !== "study-division"));
 				// Reserve all current input (including previously accepted parked
 				// steers), then budget the historical block in the same rendered
 				// text units, allowing a separator between history and current input.

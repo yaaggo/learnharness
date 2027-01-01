@@ -86,7 +86,8 @@ import { useSessionPlanOpening } from "./session-plan-opening";
 import { MermaidOverlay, SessionMermaidContext, type SessionImage, type TikzFocus } from "@/components/session-overlay";
 import { AbortTurnDialog, type AbortMode } from "@/components/abort-turn-dialog";
 import { ArrowRightIcon, ListTreeIcon, MessageCircleQuestionIcon, WaypointsIcon } from "lucide-react";
-import type { PlanBlockData } from "@/src/core";
+import type { PlanBlockData, StudyDivisionsView } from "@/src/core";
+import { studyDivisionsView } from "@/src/core";
 import { QuestionDock } from "@/components/question-dock";
 import { PluginQuestionDockContent } from "./plugin-question-dock";
 import { PluginQuestionPart, pluginQuestionTranscript } from "./plugin-question-part";
@@ -119,6 +120,7 @@ import { readPluginProblemSubmission, pluginProblemById } from "@/src/core";
 import { PluginPracticeConclusion } from "./plugin-practice-conclusion";
 import { ThinkingCard, ProblemCard, type PracticeThinkingData } from "@/components/practice-cards";
 import { GraphContextCard, type GraphContextData } from "@/components/graph-context-card";
+import { StudyPartCard, type StudyPartData } from "@/components/study-part-card";
 import { TopBar } from "@/components/top-bar";
 import { PluginSessionTopBarActions } from "@/components/plugin-chrome";
 import { usePluginShortcutPage } from "@/components/plugin-shortcuts";
@@ -206,6 +208,10 @@ export const ChatActionsContext = createContext<{
 	/** Opens the model setup dialog (BYOK, 2026-09-22): refused job cards
 	 *  deep-link into the same SetupDialog the send interception uses. */
 	openSetup: () => void;
+	/** Put the caret in the composer, when the page has one. */
+	focusComposer?: () => void;
+	/** Which study divisions were created or replaced in this session. */
+	studies?: StudyDivisionsView;
 } | null>(null);
 
 /** The BYOK refusal envelope from the transport's error text: the
@@ -700,6 +706,7 @@ export function Chat({
 	});
 	const pending = findPendingToolCall(messages, pendingQuestionOf(nativeMessages));
 	const malformedQuestions = malformedQuestionsOf(nativeMessages);
+	const studies = useMemo(() => studyDivisionsView(nativeMessages), [nativeMessages]);
 	// The abort handler reads the pending question from a ref (the window
 	// listener is mount-scoped; the value it needs is render-scoped).
 	const pendingRef = useRef(pending);
@@ -2192,6 +2199,7 @@ export function Chat({
 				let author: PluginTranscriptEntry["author"];
 				switch (part.type) {
 					case "data-graph-context": node = <GraphContextCard data={part.data as GraphContextData} />; actionKind = "other"; break;
+					case "data-study-part": node = <StudyPartCard data={part.data as StudyPartData} started={conversationStarted(messages)} />; actionKind = "other"; break;
 					case "data-compaction":
 						node = <CompactionMomentDivider data={part.data as CompactionDividerData} />; flowKind = "work"; actionKind = "notice"; break;
 					case "data-compaction-cut":
@@ -2255,6 +2263,8 @@ export function Chat({
 				syncFromServer,
 				sendText: (t: string) => { void prepareText(t); },
 				openSetup: () => setSetupOpen(true),
+				focusComposer: () => composerInputRef.current?.focus(),
+				studies,
 			}}
 		>
 		<SessionMermaidContext.Provider
@@ -2715,6 +2725,12 @@ export type EscAbortTarget = "side-thread" | "mermaid" | "plan" | "setup" | "que
 export function initialPromptOwed(messages: readonly { role: string }[], prompt: string | undefined, hasImages = false): boolean {
 	if (!prompt && !hasImages) return false;
 	return !messages.some((m) => m.role === "user" || m.role === "assistant");
+}
+
+/** Has anyone spoken yet? Context cards are user-role view messages made only
+ * of data parts, so a session opened by one has not started. */
+export function conversationStarted(messages: readonly { role: string; parts: readonly { type: string }[] }[]): boolean {
+	return messages.some((m) => m.role === "assistant" || m.parts.some((part) => !part.type.startsWith("data-")));
 }
 
 export function escAbortTarget(s: {

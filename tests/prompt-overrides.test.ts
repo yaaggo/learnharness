@@ -184,6 +184,7 @@ describe("the source-derived segment list", () => {
 				"shared/16-mental-model.md",
 				"shared/17-learning-evidence.md",
 				"shared/18-saved-session-evidence.md",
+				"shared/19-study-division.md",
 				"shared/20-question-tools.md",
 				"shared/25-confidence.md",
 				"shared/30-learner-files.md",
@@ -252,7 +253,7 @@ describe("the source-derived segment list", () => {
 describe("composeInstructions: override honoring + the byte-identical source path", () => {
 	const { composeInstructions, createTeacherAgent } = teacherAgent;
 
-	it("source composition with session memory matches the plain loader's order", () => {
+	it("source composition with every tool-gated fragment matches the plain loader's order", () => {
 		// The plain loader, rebuilt inline: base + the agent's own
 		// fragments + the shared/ appendix (the 2026-09-27 reorder),
 		// trimmed, empties dropped, joined with the separator.
@@ -271,8 +272,8 @@ describe("composeInstructions: override honoring + the byte-identical source pat
 				...fragmentsOf("src/agent/prompts/shared"),
 			].join("\n\n---\n\n");
 		};
-		assert.equal(composeInstructions("teacher", undefined, true), oldLoader("teacher"));
-		assert.equal(composeInstructions("prober", undefined, true), oldLoader("prober"));
+		assert.equal(composeInstructions("teacher", undefined, true, true), oldLoader("teacher"));
+		assert.equal(composeInstructions("prober", undefined, true, true), oldLoader("prober"));
 	});
 
 	it("an enabled override swaps in; switch off or file absent composes source", () => {

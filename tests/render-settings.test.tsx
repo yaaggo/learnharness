@@ -288,7 +288,7 @@ describe("AgentSection (thin SSR)", () => {
 			assert.equal(rows.length, 1);
 			const row = rows[0]!;
 			assert.equal(row.previousElementSibling?.getAttribute("data-testid"), "graph-tools-row");
-			assert.equal(row.nextElementSibling?.getAttribute("data-testid"), "quiz-mechanics-row");
+			assert.equal(row.nextElementSibling?.getAttribute("data-testid"), "study-division-row");
 			assert.equal(row.firstElementChild?.firstElementChild?.textContent, "Session tools");
 			const switches = row.querySelectorAll('[role="switch"]');
 			assert.equal(switches.length, 1);
@@ -297,6 +297,14 @@ describe("AgentSection (thin SSR)", () => {
 			assert.equal(switches[0]!.hasAttribute("disabled"), false, "session tools remain available while graph tools are disabled");
 			assert.ok(!document.querySelector('[data-testid="tool-row-grep_sessions"]'));
 			assert.equal(row.firstElementChild?.lastElementChild?.textContent, "Lets the main session agent search and query saved learning sessions.");
+		}
+	});
+
+	it("Study division is on until the learner turns it off", () => {
+		for (const value of [undefined, false]) {
+			const { document } = parseHTML(renderToStaticMarkup(<AgentSection agent={value === undefined ? undefined : { tools: { propose_study_division: value } }}
+				models={undefined} graph={undefined} onSectionChange={() => true} onModelsChange={() => {}} />));
+			assert.equal(document.querySelector('[data-testid="study-division-row"] [role="switch"]')?.getAttribute("aria-checked"), String(value ?? true));
 		}
 	});
 
