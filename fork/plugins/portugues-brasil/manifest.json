@@ -3,7 +3,7 @@
 	"id": "portugues-brasil",
 	"name": "Português (Brasil)",
 	"icon": "languages",
-	"version": "1.0.2",
+	"version": "1.0.3",
 	"minAppVersion": "0.9.3",
 	"description": "Interface e aulas do LearnHarness em português do Brasil, com troca imediata para o inglês.",
 	"main": "main.js",
