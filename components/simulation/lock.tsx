@@ -13,6 +13,10 @@ export const SIMULATION_LOCK_ATTRIBUTE = "data-simulation-locked";
 /** The simulation the tutor is writing right now, if any (unfinishedSimulation). */
 export const WritingSimulationContext = createContext<string | null>(null);
 
+/** The session a simulation is in, where tests and drawings are saved. Null where
+ * there is none, such as a plugin's own pages. */
+export const LessonSessionContext = createContext<string | null>(null);
+
 /** Whether a posed practice problem has ended. Nothing is released by default. */
 export const ProblemReleasedContext = createContext<(toolCallId: string) => boolean>(() => false);
 

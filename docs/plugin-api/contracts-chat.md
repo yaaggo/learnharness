@@ -164,6 +164,7 @@ export interface ChatRecord {
     imageSnapshots?: Record<string, ImageSnapshot>;
     kind?: ChatKind;
     tree?: PlanTree;
+    learnerWork?: Record<string, LearnerWork>;
     turns?: TurnUsage[];
     extractions?: ExtractionRunUsage[];
     settings?: ChatSettings;
@@ -172,7 +173,7 @@ export interface ChatRecord {
 }
 ```
 
-**Related types:** [ChatKind](contracts-chat.md#chatkind), [ChatSettings](contracts-chat.md#chatsettings), [ExtractionRunUsage](contracts-chat.md#extractionrunusage), [ImageSnapshot](contracts-chat.md#imagesnapshot), [LhMessage](native-messages.md#lhmessage), [PlanTree](contracts-plan.md#plantree), [SideChatThread](contracts-chat.md#sidechatthread), [TurnUsage](contracts-chat.md#turnusage).
+**Related types:** [ChatKind](contracts-chat.md#chatkind), [ChatSettings](contracts-chat.md#chatsettings), [ExtractionRunUsage](contracts-chat.md#extractionrunusage), [ImageSnapshot](contracts-chat.md#imagesnapshot), [LearnerWork](learner-work.md#learnerwork), [LhMessage](native-messages.md#lhmessage), [PlanTree](contracts-plan.md#plantree), [SideChatThread](contracts-chat.md#sidechatthread), [TurnUsage](contracts-chat.md#turnusage).
 
 **Member index** (including nested object members; inherited members are defined in the linked base types):
 
@@ -184,6 +185,7 @@ export interface ChatRecord {
 - [imageSnapshots](#chatrecord-imagesnapshots)
 - [kind](#chatrecord-kind)
 - [tree](#chatrecord-tree)
+- [learnerWork](#chatrecord-learnerwork)
 - [turns](#chatrecord-turns)
 - [extractions](#chatrecord-extractions)
 - [settings](#chatrecord-settings)
@@ -242,6 +244,15 @@ The session's plan tree, written by the native plan tools.
 
 ```ts
 tree?: PlanTree;
+```
+
+### ChatRecord learnerWork
+
+What the learner did inside the lesson's simulations, by simulationKey:
+results of tests and drawn predictions (core/learner-work.ts).
+
+```ts
+learnerWork?: Record<string, LearnerWork>;
 ```
 
 ### ChatRecord turns

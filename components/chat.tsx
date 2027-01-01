@@ -118,7 +118,7 @@ import { nextProblemReady } from "@/components/practice-pause";
 import { PluginProblemSubmitted } from "./plugin-problem-submitted";
 import { readPluginProblemSubmission, pluginProblemById } from "@/src/core";
 import { PluginPracticeConclusion } from "./plugin-practice-conclusion";
-import { ProblemReleasedContext } from "@/components/simulation/lock";
+import { LessonSessionContext, ProblemReleasedContext } from "@/components/simulation/lock";
 import { ThinkingCard, ProblemCard, type PracticeThinkingData } from "@/components/practice-cards";
 import { GraphContextCard, type GraphContextData } from "@/components/graph-context-card";
 import { StudyPartCard, type StudyPartData } from "@/components/study-part-card";
@@ -2275,7 +2275,7 @@ export function Chat({
 				studies,
 			}}
 		>
-		<ProblemReleasedContext.Provider value={problemReleased}>
+		<LessonSessionContext.Provider value={chatId}><ProblemReleasedContext.Provider value={problemReleased}>
 		<SessionMermaidContext.Provider
 			value={{
 				openMermaid: setMermaidFocus,
@@ -2662,7 +2662,7 @@ export function Chat({
 		</SavedDispatchReturnsContext.Provider>
 		</JobsContext.Provider>
 		</SessionMermaidContext.Provider>
-		</ProblemReleasedContext.Provider>
+		</ProblemReleasedContext.Provider></LessonSessionContext.Provider>
 		{/* The BYOK setup flow (owner, 2026-09-22): one mount serves the
 		    persistent CTA, the refused-send interception, and the job cards'
 		    deep-link. Save keeps the draft in the composer — it never sends

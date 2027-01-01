@@ -101,11 +101,14 @@ export const STUDY_DIVISION_TOOL = "propose_study_division";
 /** Whether the tutor is told about `sim` fences (core/simulation.ts). Not a
  * tool: simulations are text, and saved ones keep working when it is off. */
 export const SIMULATIONS_KEY = "simulations";
+/** Whether the tutor may offer tests the learner does on themself. Apart from
+ * simulations because their results reach the model. */
+export const EXPERIMENTS_KEY = "experiments";
 
 /** Writable agent.tools keys: the job toggles, the main-session memory
- * switch, study division, code simulations, and the quizzing-mechanics switch (`explain: true` arms free
+ * switch, study division, simulations, experiments, and the quizzing-mechanics switch (`explain: true` arms free
  * recall). `quiz` itself stays mechanics-managed, not individually writable. */
-export const WRITABLE_TOOL_KEYS = [...TOGGLEABLE_TOOLS, "explain", QUERY_SESSIONS_TOOL, STUDY_DIVISION_TOOL, SIMULATIONS_KEY] as const;
+export const WRITABLE_TOOL_KEYS = [...TOGGLEABLE_TOOLS, "explain", QUERY_SESSIONS_TOOL, STUDY_DIVISION_TOOL, SIMULATIONS_KEY, EXPERIMENTS_KEY] as const;
 
 /** The resolved settings → factory seam shape (Platform wires chat-handler
  *  to pass this through from the settings record; storage and defaults are

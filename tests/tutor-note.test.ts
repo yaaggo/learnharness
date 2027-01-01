@@ -28,6 +28,15 @@ describe("telling the tutor a simulation failed", () => {
 		assert.equal(say([user("hi"), tutor([text(sim("swap nums 0 7"))], "aborted")]).length, 1);
 	});
 
+	it("says once what the learner did in a simulation, newest input first", () => {
+		const history = [user("hi"), tutor([text("Try the test.")])], at = (time: number) => new Date(time).toISOString();
+		const withWork = (messages: LhMessage[], time: number) => inputAppends({ messages, learnerWork: { k: { at: at(time), note: "he did the `stroop` test: fine." } } } as never, { type: "text", text: "ok" });
+		const now = history.at(-1)!.timestamp + 1000, added = withWork(history, now);
+		assert.match(JSON.stringify(added[0]), /Note from the app[^"]*He did the `stroop` test/);
+		assert.doesNotMatch(JSON.stringify(projectView([...history, ...added])), /stroop/);
+		assert.deepEqual(withWork([...history, ...added], now).map(({ role }) => role), ["user"], "not again with the next message");
+	});
+
 	it("joins an answer's own result, leaving the learner's record alone", () => {
 		const answer = { kind: "quiz", tool: "quiz", questionText: "Q", options: [], dontKnow: false, answers: [], correct: true, answeredAt: "2027-01-01T00:00:00Z" };
 		const history = [user("hi"), tutor([quiz(`Q\n\n${sim("pop other")}`)], "toolUse")];

@@ -5,11 +5,15 @@ import { CodeBlock } from "streamdown";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
-	httpFrames, listFrames, parseSimulation, SimulationError, usesCalls,
-	type Frames, type HttpFrame, type HttpSimulation, type ListFrame, type ListSimulation, type ListState, type Shown, type Simulation, type SimulationCode, type SimulationQueryResult, type SqlSimulation, type WebSimulation,
+	httpFrames, listFrames, parseSimulation, SimulationError, simulationKey, usesCalls,
+	type Frames, type HttpFrame, type HttpSimulation, type ListFrame, type ListSimulation, type ListState, type Shown, type Simulation, type CodeSimulation as WithCode, type SimulationCode, type SimulationQueryResult, type SqlSimulation, type WebSimulation,
 } from "@/src/core";
+import { Graph } from "./graph";
+import { useLearnerWork } from "./learner-work";
 import { useSimulationLock, WritingSimulationContext } from "./lock";
+import { Caption, Label } from "./parts";
 import { Tree } from "./tree";
+import { Trial } from "./trial";
 import { drawPage, pageSource, parsePage, webFrames, type WebFrame } from "./web-page";
 
 /**
@@ -75,6 +79,8 @@ export function CodeSimulation({ source, meta, incomplete: unfinished, corner, m
 	const parsed = useMemo(() => incomplete ? null : parseSimulation(source, meta), [source, meta, incomplete]);
 	const simulation = parsed?.ok ? parsed.simulation : null;
 
+	const [work, save] = useLearnerWork(source, meta);
+
 	const [page, setPage] = useState<{ for: Simulation; page: Document } | null>(null);
 	useLayoutEffect(() => { if (simulation?.kind === "web") setPage({ for: simulation, page: parsePage(simulation.html) }); }, [simulation]);
 
@@ -94,6 +100,7 @@ export function CodeSimulation({ source, meta, incomplete: unfinished, corner, m
 		if (!parsed) return null;
 		if (!parsed.ok) return { error: parsed.error };
 		const { simulation } = parsed;
+		if (simulation.kind === "graph" || simulation.kind === "test") return null;
 		try {
 			switch (simulation.kind) {
 				case "algo": return { play: { kind: "algo", simulation, frames: listFrames(simulation) } };
@@ -111,17 +118,14 @@ export function CodeSimulation({ source, meta, incomplete: unfinished, corner, m
 	}, [parsed, page, results]);
 
 	return <div ref={root} className="my-4 min-w-0" data-testid="code-simulation" data-selection-markdown={locked === false ? markdown : undefined}>
-		{!play ? <div className="flex justify-center p-4" aria-busy="true">
+		{simulation?.kind === "graph" && locked !== null ? <Graph key={source} id={source} graph={simulation} locked={locked} work={work} save={save} corner={corner} />
+			: simulation?.kind === "test" && locked !== null ? <Trial key={source} trial={simulation} locked={locked} work={work} save={save} />
+		: !play ? <div className="flex justify-center p-4" aria-busy="true">
 			<span className="inline-block size-4 animate-spin rounded-full border border-current border-b-2 text-muted-foreground" />
 		</div>
-			: "error" in play ? <Unavailable reason={play.error} code={parsed?.ok ? parsed.simulation.code : parsed?.code} />
-				: <Player key={source} id={source} play={play.play} simulation={simulation!} locked={locked} corner={corner} />}
+			: "error" in play ? <Unavailable reason={play.error} code={simulation && "code" in simulation ? simulation.code : parsed?.ok === false ? parsed.code : undefined} />
+				: <Player key={source} id={source} play={play.play} simulation={simulation as WithCode} locked={locked} corner={corner} />}
 	</div>;
-}
-
-/** Interface text inside lesson content; interface translations look for it. */
-function Label({ children, className }: { children: ReactNode; className?: string }) {
-	return <span data-lh-interface="" className={className}>{children}</span>;
 }
 
 function Unavailable({ reason, code }: { reason: string; code?: SimulationCode }) {
@@ -132,17 +136,12 @@ function Unavailable({ reason, code }: { reason: string; code?: SimulationCode }
 }
 
 /** The step each simulation was left at, kept for this window. */
-const PLACE = "lh-simulation:";
-const placeOf = (source: string) => {
-	let hash = 5381;
-	for (let i = 0; i < source.length; i++) hash = (hash * 33 ^ source.charCodeAt(i)) >>> 0;
-	return `${PLACE}${hash.toString(36)}-${source.length}`;
-};
+const placeOf = (source: string) => `lh-simulation:${simulationKey(source)}`;
 function savedPlace(source: string): number {
 	try { return Number(sessionStorage.getItem(placeOf(source))) || 0; } catch { return 0; }
 }
 
-function Player({ id, play, simulation, locked, corner }: { id: string; play: Play; simulation: Simulation; locked: ReturnType<typeof useSimulationLock>; corner?: ReactNode }) {
+function Player({ id, play, simulation, locked, corner }: { id: string; play: Play; simulation: WithCode; locked: ReturnType<typeof useSimulationLock>; corner?: ReactNode }) {
 	const [saved, setAt] = useState(0);
 	const total = simulation.steps.length;
 	const ready = play.frames.steps.length === total;
@@ -174,17 +173,15 @@ function Player({ id, play, simulation, locked, corner }: { id: string; play: Pl
 		const to = runs.find(index => index > at) ?? runs[0];
 		if (to) go(to);
 	};
-	// A line or two beside a tall scene leaves a hole: there the code goes on top.
-	const beside = simulation.code.lines.length > 3;
 	const web = play.kind === "web" ? frameAt(play.frames, at) : null;
 
 	return <div ref={player} tabIndex={-1} onKeyDown={onKeyDown} className="group/md @container overflow-hidden rounded-xl border bg-card text-sm font-normal text-card-foreground">
-		<div className={cn("grid", beside && "@xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]")}>
+		<div className="grid @xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
 			<div className="relative min-w-0 py-3" onClick={rest}>
 				{open && corner && <div className="absolute top-1.5 right-1.5 z-10">{corner}</div>}
 				<Code code={simulation.code} from={step?.from ?? 0} to={step?.to ?? 0} onLine={open && ready ? jump : undefined} steps={simulation.steps} />
 			</div>
-			<div onClick={rest} className={cn("min-w-0 border-t bg-background", beside && "@xl:border-t-0 @xl:border-l")}><Stage play={play} at={at} locked={locked} /></div>
+			<div onClick={rest} className="min-w-0 border-t bg-background @xl:border-t-0 @xl:border-l"><Stage play={play} at={at} locked={locked} /></div>
 		</div>
 		{outputs && <div className="border-t px-4 py-3"><Stack at={at}>{outputs}</Stack></div>}
 		{locked && <p className="border-t px-4 py-3 text-muted-foreground"><Label>{locked === "problem" ? "The run unlocks when the problem ends." : "The run unlocks after your answer."}</Label></p>}
@@ -213,10 +210,6 @@ const frameAt = <Frame,>(frames: Frames<Frame>, at: number): Frame => at > 0 ? f
 function Stack({ at, children }: { at: number; children: ReactNode[] }) {
 	return <div className="grid">{children.map((child, index) =>
 		<div key={index} className={cn("min-w-0 [grid-area:1/1]", index !== at && "invisible")} aria-hidden={index !== at || undefined}>{child}</div>)}</div>;
-}
-
-function Caption({ text }: { text: string }) {
-	return <span>{text.split(/(`[^`]+`)/).map((part, index) => /^`.+`$/.test(part) ? <code key={index} className="font-mono text-[0.9em]">{part.slice(1, -1)}</code> : <Fragment key={index}>{part}</Fragment>)}</span>;
 }
 
 function Code({ code, from, to, steps, onLine }: { code: SimulationCode; from: number; to: number; steps: readonly { from: number; to: number }[]; onLine?: (line: number) => void }) {
@@ -327,7 +320,7 @@ function WebStage({ page, url, frame, locked }: { page: Document | null; url: st
 	</>;
 }
 
-const hasOutput = (simulation: Simulation) => simulation.kind === "sql" || (simulation.kind === "algo" && simulation.vars.length > 0)
+const hasOutput = (simulation: WithCode) => simulation.kind === "sql" || (simulation.kind === "algo" && simulation.vars.length > 0)
 	|| (simulation.steps as { actions: { type: string }[] }[]).some(step => step.actions.some(({ type }) => type === "extract" || type === "var" || type === "print"));
 
 function Output({ play, at }: { play: Play; at: number }) {

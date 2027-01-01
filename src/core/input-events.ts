@@ -49,7 +49,8 @@ import {
 	pendingProblemDismissalOf,
 } from "./native-messages.ts";
 import { QUESTION_TOOLS, toolQuestionKind } from "./pending.ts";
-import { newSimulationNote, simulationNote, withPracticeSimulationNote, withSimulationNote } from "./simulation-note.ts";
+import type { LearnerWork } from "./learner-work.ts";
+import { newTutorNote, tutorNote, withPracticeTutorNote, withTutorNote } from "./tutor-note.ts";
 import { shapeOfRecord, type ShapedRecord } from "./session-kinds.ts";
 import { isPluginQuestionJson, samePluginQuestionOccurrence, type JsonValue, type PluginQuestionOccurrence } from "./plugin-questions.ts";
 import { preparePluginProblemSubmissionImages, type PluginProblemSubmissionImages } from "./plugin-submissions.ts";
@@ -314,7 +315,7 @@ export function parseChatInput(input: unknown): ChatInput {
  * double-answering.
  */
 export function inputAppends(
-	record: { messages: LhMessage[] } & ShapedRecord,
+	record: { messages: LhMessage[]; learnerWork?: Record<string, LearnerWork> } & ShapedRecord,
 	input: ChatInput,
 ): LhMessage[] {
 	assertPluginQuestionInputAllowed(record.messages, input);
@@ -325,15 +326,15 @@ export function inputAppends(
 		case "plugin-question-answer":
 			throw new ChatInputError("Plugin question answers require canonical server validation");
 		case "text": {
-			const note = simulationNote(record.messages);
-			return [...dismissalConclusion(record), ...(note ? [newSimulationNote(note)] : []), newUserMessage(input.text, input.images)];
+			const note = tutorNote(record);
+			return [...dismissalConclusion(record), ...(note ? [newTutorNote(note)] : []), newUserMessage(input.text, input.images)];
 		}
 		case "answer": {
 			const pending = danglingQuestionOf(record.messages);
 			if (!pending || pending.toolCallId !== input.toolCallId) {
 				throw new ChatInputError("answer input targets no pending question call");
 			}
-			return [withSimulationNote(newAnswerResult(input.toolCallId, pending.tool, input.answer), record.messages)];
+			return [withTutorNote(newAnswerResult(input.toolCallId, pending.tool, input.answer), record)];
 		}
 		case "continue":
 			return dismissalConclusion(record);
@@ -349,7 +350,7 @@ export function inputAppends(
 				throw new ChatInputError("thinking input targets no active problem");
 			}
 			if (active.pluginProblem) throw new ChatInputError("This problem requires its registered submission editor");
-			return [...dismissalConclusion(record), withPracticeSimulationNote(newThinkingMessage(input.problemCallId, input.text, input.images), record.messages)];
+			return [...dismissalConclusion(record), withPracticeTutorNote(newThinkingMessage(input.problemCallId, input.text, input.images), record)];
 		}
 		case "next": {
 			// Honest 400s, the thinking gate's discipline: the signal is a

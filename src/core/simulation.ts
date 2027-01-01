@@ -10,6 +10,8 @@
  * (src/server/simulation-sql.ts).
  */
 
+import { readGraph, type GraphSimulation } from "./simulation-graph.ts";
+import { readTrial, type TrialSimulation } from "./simulation-trial.ts";
 import { fail, itemText, printedText, SimulationError, splitOutside, unquote, variableText, type Names } from "./simulation-values.ts";
 
 export const SIMULATION_LANGUAGE = "sim";
@@ -45,7 +47,9 @@ export type WebSimulation = Base<"web", WebAction> & { url: string; html: string
 export type ListSimulation = Base<"algo", ListAction> & { lists: SimulationList[]; vars: [string, string][] };
 export type HttpSimulation = Base<"http", HttpAction> & { routes: SimulationRoute[] };
 export type SqlSimulation = Base<"sql", SqlAction> & { tables: SimulationTable[] };
-export type Simulation = WebSimulation | ListSimulation | HttpSimulation | SqlSimulation;
+/** Kinds with a code sample beside the scene. */
+export type CodeSimulation = WebSimulation | ListSimulation | HttpSimulation | SqlSimulation;
+export type Simulation = CodeSimulation | GraphSimulation | TrialSimulation;
 
 export type ParsedSimulation = { ok: true; simulation: Simulation } | { ok: false; error: string; code?: SimulationCode };
 
@@ -68,8 +72,8 @@ function listEntries(text: string): [string, string][] | null {
 // ─── sections ────────────────────────────────────────────────────────────────
 
 interface Section { name: string; rest: string; lines: string[] }
-const SECTION = /^---\s*(page|data|routes|table|code|steps)\b\s*(.*?)\s*$/;
-const KINDS = ["web", "algo", "http", "sql"] as const;
+const SECTION = /^---\s*(page|data|routes|table|code|steps|rules|controls|show|items|words|answers)\b\s*(.*?)\s*$/;
+const KINDS = ["web", "algo", "http", "sql", "graph", "test"] as const;
 type Kind = typeof KINDS[number];
 const isKind = (value: string): value is Kind => (KINDS as readonly string[]).includes(value);
 
@@ -259,6 +263,9 @@ export function parseSimulation(source: string, meta = ""): ParsedSimulation {
 		const head = filled(parts.head).map(line => line.replace(/^(?:kind|type):\s*/i, ""));
 		const kind = [meta.trim().split(/\s/)[0]!, ...head].map(word => word.toLowerCase()).find(Boolean) ?? "";
 		if (!isKind(kind)) return fail(`unknown kind "${kind.slice(0, 20)}"`);
+		const listed = (name: string) => filled(section(name)?.lines ?? []);
+		if (kind === "graph") return { ok: true, simulation: readGraph(head, listed) };
+		if (kind === "test") return { ok: true, simulation: readTrial([...meta.trim().split(/\s+/), ...parts.head.map(line => line.trim()).filter(Boolean)], listed) };
 		if (!code?.lines.length) return fail("the code is missing");
 		if (code.lines.length > SIMULATION_LIMITS.lines) fail(`more than ${SIMULATION_LIMITS.lines} lines of code`);
 		const scene = (name: string) => section(name)?.lines ?? fail(`the ${name} section is missing`);
@@ -286,6 +293,14 @@ export function parseSimulation(source: string, meta = ""): ParsedSimulation {
 		if (!(error instanceof SimulationError)) throw error;
 		return { ok: false, error: error.message, ...(code?.lines.length ? { code } : {}) };
 	}
+}
+
+/** One simulation's identity in a session: the same text is the same one. */
+export function simulationKey(source: string): string {
+	const text = source.trim().replace(/\r\n?/g, "\n");
+	let hash = 5381;
+	for (let i = 0; i < text.length; i++) hash = (hash * 33 ^ text.charCodeAt(i)) >>> 0;
+	return `${hash.toString(36)}-${text.length}`;
 }
 
 /** Why a finished fence in this text can't be shown, for the tutor. Selectors

@@ -160,13 +160,17 @@ describe("a simulation in an exercise", () => {
 describe("telling the tutor", () => {
 	const engine = { model: { provider: "synthetic", id: "synthetic", api: "synthetic" }, streamFn: () => { throw new Error("no model"); } } as unknown as AgentBuildOptions["engine"];
 	const ctx = { chatId: "chat_x", chatStore: { getChat: () => null }, jobStore: {}, spawn: () => {}, deliver: () => {} } as never;
-	const told = (agent: { state: { systemPrompt: string } }) => agent.state.systemPrompt.includes("## Code simulations");
+	const told = (agent: { state: { systemPrompt: string } }) => agent.state.systemPrompt.includes("## Simulations");
 
 	it("every teaching agent knows simulations until the learner turns them off", () => {
 		for (const create of [createProberAgent, createTeacherAgent, createPracticeAgent]) {
 			assert.equal(told(create(ctx, { engine, chatId: "chat_x" })), true);
 			assert.equal(told(create(ctx, { engine, chatId: "chat_x", toolToggles: { simulations: false } })), false);
 		}
+		const offered = (agent: { state: { systemPrompt: string } }) => agent.state.systemPrompt.includes("## Experiments he does");
+		assert.deepEqual([createProberAgent, createTeacherAgent, createPracticeAgent].map(create => offered(create(ctx, { engine, chatId: "chat_x" }))), [true, true, false], "practice is for problems");
+		const off = createTeacherAgent(ctx, { engine, chatId: "chat_x", toolToggles: { experiments: false } });
+		assert.deepEqual([offered(off), told(off)], [false, true]);
 		const kind = { id: "plugin:kind", prompts: { teacher: "Kind prompt" } } as const;
 		assert.equal(told(createTeacherAgent(ctx, { engine, sessionKind: kind, toolToggles: {} })), true);
 		assert.equal(told(createTeacherAgent(ctx, { engine, sessionKind: kind, toolToggles: { simulations: false } })), false);

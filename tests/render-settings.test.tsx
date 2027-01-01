@@ -308,11 +308,11 @@ describe("AgentSection (thin SSR)", () => {
 		}
 	});
 
-	it("Code simulations are on until the learner turns them off", () => {
-		for (const value of [undefined, false]) {
-			const { document } = parseHTML(renderToStaticMarkup(<AgentSection agent={value === undefined ? undefined : { tools: { simulations: value } }}
+	it("Simulations and experiments are on until the learner turns them off", () => {
+		for (const key of ["simulations", "experiments"]) for (const value of [undefined, false]) {
+			const { document } = parseHTML(renderToStaticMarkup(<AgentSection agent={value === undefined ? undefined : { tools: { [key]: value } }}
 				models={undefined} graph={undefined} onSectionChange={() => true} onModelsChange={() => {}} />));
-			assert.equal(document.querySelector('[data-testid="simulations-row"] [role="switch"]')?.getAttribute("aria-checked"), String(value ?? true));
+			assert.equal(document.querySelector(`[data-testid="${key}-row"] [role="switch"]`)?.getAttribute("aria-checked"), String(value ?? true));
 		}
 	});
 

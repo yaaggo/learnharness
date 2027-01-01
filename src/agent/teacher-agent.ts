@@ -15,7 +15,7 @@ import {
 import { CUSTOM_PROVIDER } from "../core/auth-keys.ts";
 import { PATHS } from "../../config.ts";
 import { APP_IDENTITY, piEngineFor, type PiEngine } from "./models.ts";
-import { effectivePromptSegments, referencedPromptTexts, SAVED_SESSION_EVIDENCE_SEGMENT, SIMULATIONS_SEGMENT, STUDY_DIVISION_SEGMENT } from "./prompt-segments.ts";
+import { effectivePromptSegments, referencedPromptTexts, SAVED_SESSION_EVIDENCE_SEGMENT, EXPERIMENTS_SEGMENT, SIMULATIONS_SEGMENT, STUDY_DIVISION_SEGMENT } from "./prompt-segments.ts";
 import {
 	askUserQuestionTool,
 	createFreeTools,
@@ -40,7 +40,7 @@ import type { SessionMemory } from "../core/session-evidence.ts";
 import { makeNarrationGuard, narrationGuardApplies, SEND_TO_USER_DELIVERY_RULE } from "./narration-guard.ts";
 import { createReadTool, readTool } from "./tools/read.ts";
 import { quizInputObject, quizInputProblems } from "../core/question-core.ts";
-import { QUERY_SESSIONS_TOOL, QUESTION_TOOLS, SIMULATIONS_KEY, STUDY_DIVISION_TOOL, TOGGLEABLE_TOOLS, type EnabledTools } from "../core/pending.ts";
+import { QUERY_SESSIONS_TOOL, QUESTION_TOOLS, EXPERIMENTS_KEY, SIMULATIONS_KEY, STUDY_DIVISION_TOOL, TOGGLEABLE_TOOLS, type EnabledTools } from "../core/pending.ts";
 import type { PluginSessionKindPrompt, PluginToolContext } from "../core/plugins.ts";
 import type { ChatKind } from "../core/contracts/chat.ts";
 import { applySessionKindToolDelta, type PreparedPluginSessionKind, type SessionKindPhase } from "../core/plugin-session-kinds.ts";
@@ -100,13 +100,18 @@ function sessionEvidenceDefaults(phase: SessionKindPhase, enabled: boolean, delt
 // mirrors this loader's rules, shared/ included). The agent imports it for
 // the static-file seam; the local fragment discovery helpers are retired.
 
+/** The fences the tutor is told about; absent means on. */
+export interface Visuals { simulations?: boolean; experiments?: boolean }
+export const visualsOf = (toggles?: Readonly<Record<string, boolean | undefined>>): Visuals => ({ simulations: toggles?.[SIMULATIONS_KEY] !== false, experiments: toggles?.[EXPERIMENTS_KEY] !== false });
+const showsVisual = (path: string, { simulations = true, experiments = true }: Visuals) => path === SIMULATIONS_SEGMENT ? simulations : path === EXPERIMENTS_SEGMENT ? experiments : true;
+
 /** Compose source/override segments in discovery order. Tool-gated doctrine
  * follows actual registration, including any override at that segment key. */
-export function composeInstructions(kind: AgentKind, switches?: Record<string, boolean>, hasSessionMemory = false, dividesStudies = false, simulations = true): string {
+export function composeInstructions(kind: AgentKind, switches?: Record<string, boolean>, hasSessionMemory = false, dividesStudies = false, visuals: Visuals = {}): string {
 	const segments = effectivePromptSegments(kind, switches ?? {});
 	return segments
 		.filter(segment => (hasSessionMemory || segment.path !== SAVED_SESSION_EVIDENCE_SEGMENT) && (dividesStudies || segment.path !== STUDY_DIVISION_SEGMENT)
-			&& (simulations || segment.path !== SIMULATIONS_SEGMENT))
+			&& showsVisual(segment.path, visuals))
 		.map((s) => (s.enabled ? s.overrideText! : s.sourceText))
 		.map((t) => t.trim())
 		.filter(Boolean)
@@ -119,14 +124,14 @@ export function composeInstructions(kind: AgentKind, switches?: Record<string, b
  * the practice phase's shared appendix. Free keeps only the shared base. */
 export function composeSessionKindInstructions(
 	phase: SessionKindPhase, prompt: PluginSessionKindPrompt, switches: Record<string, boolean> = {},
-	evidence?: { enabled: boolean; toolDelta?: PhaseToolDelta }, simulations = true,
+	evidence?: { enabled: boolean; toolDelta?: PhaseToolDelta }, visuals: Visuals = {},
 ): string {
 	// The fragment teaches both tools. Apply the same effective default-tool
 	// selection here (including for compaction's estimate) as in the registry.
 	const hasEvidencePair = sessionEvidenceDefaults(phase, evidence?.enabled === true, evidence?.toolDelta).length === SESSION_EVIDENCE_DEFAULTS.length;
 	// Plugin kinds own their scope: no study division tool, so no doctrine for it.
 	const allowsSegment = (path: string) => (hasEvidencePair || path !== SAVED_SESSION_EVIDENCE_SEGMENT) && path !== STUDY_DIVISION_SEGMENT
-		&& (simulations || path !== SIMULATIONS_SEGMENT);
+		&& showsVisual(path, visuals);
 	let texts: string[];
 	if (typeof prompt === "string") {
 		const shared = effectivePromptSegments(phase, switches).filter((s) => s.shared && allowsSegment(s.path));
@@ -415,12 +420,12 @@ function baseAgentOptions(kind: AgentKind, opts: AgentBuildOptions, tools: Agent
 		...evidenceTools,
 		...(dividesStudies ? [studyDivisionTool] : []),
 	];
-	const simulations = opts.toolToggles?.[SIMULATIONS_KEY] !== false;
+	const visuals = visualsOf(opts.toolToggles);
 	const kindPrompt = opts.sessionKind?.prompts?.[kind];
 	const composedPrompt = kindPrompt !== undefined
-		? composeSessionKindInstructions(kind, kindPrompt, opts.promptSwitches, { enabled: !!memory, toolDelta: kindTools }, simulations)
-		: opts.promptSwitches || memory || dividesStudies || !simulations
-			? composeInstructions(kind, opts.promptSwitches, evidenceTools.length === SESSION_EVIDENCE_DEFAULTS.length, dividesStudies, simulations)
+		? composeSessionKindInstructions(kind, kindPrompt, opts.promptSwitches, { enabled: !!memory, toolDelta: kindTools }, visuals)
+		: opts.promptSwitches || memory || dividesStudies || visuals.simulations === false || visuals.experiments === false
+			? composeInstructions(kind, opts.promptSwitches, evidenceTools.length === SESSION_EVIDENCE_DEFAULTS.length, dividesStudies, visuals)
 			: composedInstructions[kind]!;
 	const builtinPrompt = narrationGuard ? `${composedPrompt}\n\n---\n\n${SEND_TO_USER_DELIVERY_RULE}` : composedPrompt;
 	const contributions = opts.tools === undefined && opts.chatId && opts.pluginContributions

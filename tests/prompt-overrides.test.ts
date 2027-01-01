@@ -191,6 +191,7 @@ describe("the source-derived segment list", () => {
 				"shared/35-side-conversations.md",
 				"shared/40-formatting.md",
 				"shared/41-simulations.md",
+				"shared/42-experiments.md",
 			],
 		);
 		assert.equal(teacher.some((s) => s.path === "teacher/05-method.md"), true);

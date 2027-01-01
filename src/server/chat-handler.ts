@@ -72,13 +72,13 @@ import { clearForegroundTurnRequirement, registerTurn, rememberTurnFailure, requ
 import { normalizePracticeAppend, persistTurn, triggerExtraction, TurnPersistenceError } from "./turn-service.ts";
 import { hasUnresolvedQuestion, isNeutralTailMarker, nativePoseSources, pendingPluginQuestionOf, pluginQuestionCallsOf, pluginQuestionResultMatches, questionCallsOf, selectedPracticeHistoryOf } from "../core/native-messages.ts";
 import { readPluginQuestionMessageAnnotation, samePluginQuestionOccurrence, type PluginQuestionOccurrence } from "../core/plugin-questions.ts";
-import { composeInstructions, composeSessionKindInstructions, type AgentSessionKind } from "../agent/teacher-agent.ts";
+import { composeInstructions, composeSessionKindInstructions, visualsOf, type AgentSessionKind, type Visuals } from "../agent/teacher-agent.ts";
 import { ensureCompacted, kickCompaction, effectiveThresholdTokens, projectedContextTokens, compactionInFlight } from "./compaction.ts";
 import { COMPACTION_RESERVE_TOKENS } from "../core/compaction.ts";
 import { catalogContextLimits, refreshConnectionCatalog } from "./model-catalog.ts";
 import { emit } from "../core/events.ts";
 import { asAgentMessages, type LhMessage } from "../core/native-messages.ts";
-import { QUERY_SESSIONS_TOOL, QUESTION_TOOLS, SIMULATIONS_KEY, STUDY_DIVISION_TOOL } from "../core/pending.ts";
+import { QUERY_SESSIONS_TOOL, QUESTION_TOOLS, STUDY_DIVISION_TOOL } from "../core/pending.ts";
 import {
 	ChatInputError,
 	assertPluginQuestionInputAllowed,
@@ -300,15 +300,15 @@ export async function handleChatRequest(
  * (TurnInput's steer kind appends the marker under the same claim).
  */
 /** The session's composed system prompt size (compaction's estimate). */
-function sessionPromptTokens(kind: ChatSessionKind, switches: Record<string, boolean>, evidenceEnabled: boolean, divisionEnabled: boolean, simulations: boolean): number {
+function sessionPromptTokens(kind: ChatSessionKind, switches: Record<string, boolean>, evidenceEnabled: boolean, divisionEnabled: boolean, visuals: Visuals): number {
 	const definition = kind.status === "plugin" ? kind.definition : undefined;
 	const prompt = definition?.shape === "free"
-		? composeSessionKindInstructions("free", definition.prompts.free, switches, { enabled: evidenceEnabled, toolDelta: definition.tools.free }, simulations)
+		? composeSessionKindInstructions("free", definition.prompts.free, switches, { enabled: evidenceEnabled, toolDelta: definition.tools.free }, visuals)
 		: definition?.shape === "practice"
-			? composeSessionKindInstructions("practice", definition.prompts.practice, switches, { enabled: evidenceEnabled, toolDelta: definition.tools.practice }, simulations)
+			? composeSessionKindInstructions("practice", definition.prompts.practice, switches, { enabled: evidenceEnabled, toolDelta: definition.tools.practice }, visuals)
 			: definition?.shape === "teaching"
-				? composeSessionKindInstructions("teacher", definition.prompts.teacher, switches, { enabled: evidenceEnabled, toolDelta: definition.tools.teacher }, simulations)
-				: composeInstructions(sessionShape(kind) === "practice" ? "practice" : "teacher", undefined, kind.status === "native" && evidenceEnabled, kind.status === "native" && sessionShape(kind) !== "practice" && divisionEnabled, simulations);
+				? composeSessionKindInstructions("teacher", definition.prompts.teacher, switches, { enabled: evidenceEnabled, toolDelta: definition.tools.teacher }, visuals)
+				: composeInstructions(sessionShape(kind) === "practice" ? "practice" : "teacher", undefined, kind.status === "native" && evidenceEnabled, kind.status === "native" && sessionShape(kind) !== "practice" && divisionEnabled, visuals);
 	return Math.ceil(prompt.length / 4);
 }
 
@@ -515,7 +515,7 @@ export async function handleChatInput(
 	const modelIdForCompaction = `${conversationEngine.model.provider}:${conversationEngine.model.id}`;
 	const contextWindow = catalogContextLimits().get(modelIdForCompaction);
 	const thresholdTokens = effectiveThresholdTokens(effective.compaction?.thresholdTokens, contextWindow);
-	const systemPromptTokens = sessionPromptTokens(sessionKind, effective.agent.prompts, effective.agent.tools[QUERY_SESSIONS_TOOL] !== false, effective.agent.tools[STUDY_DIVISION_TOOL] !== false, effective.agent.tools[SIMULATIONS_KEY] !== false);
+	const systemPromptTokens = sessionPromptTokens(sessionKind, effective.agent.prompts, effective.agent.tools[QUERY_SESSIONS_TOOL] !== false, effective.agent.tools[STUDY_DIVISION_TOOL] !== false, visualsOf(effective.agent.tools));
 	const estimateModel = effective.compaction.includeReasoning ? conversationEngine.model : undefined;
 	const nativeConversation = !buildAgent && conversation.provider === ANTIGRAVITY_PROVIDER;
 	const writeOptions = nativeConversation ? { nativeSettlement: true } : undefined;
@@ -1360,7 +1360,7 @@ export async function handleChatInput(
 								fresh.compaction?.thresholdTokens,
 								catalogContextLimits().get(kickModelId),
 							),
-							systemPromptTokens: sessionPromptTokens(sessionKind, fresh.agent.prompts, fresh.agent.tools[QUERY_SESSIONS_TOOL] !== false, fresh.agent.tools[STUDY_DIVISION_TOOL] !== false, fresh.agent.tools[SIMULATIONS_KEY] !== false),
+							systemPromptTokens: sessionPromptTokens(sessionKind, fresh.agent.prompts, fresh.agent.tools[QUERY_SESSIONS_TOOL] !== false, fresh.agent.tools[STUDY_DIVISION_TOOL] !== false, visualsOf(fresh.agent.tools)),
 						};
 					}, chatId);
 			},

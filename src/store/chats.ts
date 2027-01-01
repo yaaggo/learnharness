@@ -7,6 +7,7 @@
  * composition root (src/server/stores.ts); nothing else constructs it.
  */
 
+import type { LearnerWork } from "../core/learner-work.ts";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { createHash } from "node:crypto";
@@ -454,6 +455,18 @@ function saveTree(id: string, tree: PlanTree): void {
 	writeChat(record, "metadata");
 }
 
+/** One synchronous read-modify-write beside the messages, so a turn that is
+ * running can't lose it. Silent and not conversation activity, like saveTree. */
+function saveLearnerWork(id: string, key: string, work: LearnerWork): void {
+	const record = getStoredChat(id);
+	if (!record) throw new Error(`Chat not found: ${id}`);
+	const { [key]: _replaced, ...others } = record.learnerWork ?? {};
+	// The oldest go first; a lesson never holds this many.
+	record.learnerWork = Object.fromEntries([...Object.entries(others).slice(-(MAX_LEARNER_WORK - 1)), [key, work]]);
+	writeChat(record, "metadata");
+}
+const MAX_LEARNER_WORK = 60;
+
 /** Side-question threads (2026-11-02): one synchronous read-modify-write,
  *  so a concurrent turn's saveMessages (which re-reads the record) never
  *  loses a thread and a thread write never loses messages. Null when the
@@ -503,6 +516,7 @@ export const chatStore: ChatStore = {
 	saveMessages,
 	saveImageSnapshot,
 	saveTree,
+	saveLearnerWork,
 	saveSettings,
 	renameChat,
 	deleteChat,

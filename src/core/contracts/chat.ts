@@ -5,6 +5,7 @@
  * is owned outright by its stream — cross-domain schema changes go through
  * master. Pure types + protocol docs + tiny pure helpers. See docs/archive/vision.md.
  */
+import type { LearnerWork } from "../learner-work.ts";
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import type { LhMessage, PracticeTargetAnnotation } from "../native-messages.ts";
 import type { Phase3 } from "../phases.ts";
@@ -49,6 +50,9 @@ export interface ChatRecord {
 	kind?: ChatKind;
 	/** The session's plan tree, written by the native plan tools. */
 	tree?: PlanTree;
+	/** What the learner did inside the lesson's simulations, by simulationKey:
+	 * results of tests and drawn predictions (core/learner-work.ts). */
+	learnerWork?: Record<string, LearnerWork>;
 	/** Append-only usage log, separate from message history: one entry per billed
 	 * turn, deduplicated by request identity. messageId associates usage with the
 	 * transcript; token/cost aggregates are computed from the log at read time. */
