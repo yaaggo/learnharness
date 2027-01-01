@@ -1,0 +1,113 @@
+# Nomes próprios e termos que ficam iguais (evita mandar ao modelo).
+ChatGPT
+Antigravity (ACP)
+Claude Code
+Antigravity
+OpenAI
+Groq
+Google
+Anthropic
+Markdown
+Deepgram
+Tavily
+Brave Search
+Brave
+Exa
+Firecrawl
+Ollama
+DeepSeek
+DeepSeek Search
+OpenRouter
+Mistral
+GitHub Copilot
+Grok
+Hindi
+Punjabi
+Tagalog
+Tamil
+Telugu
+Urdu
+Global
+Status
+Flashcards
+Plugin
+Esc
+Tab
+Home
+End
+Ctrl
+Alt
+Shift
+Enter
+Catppuccin Latte
+Catppuccin Frappé
+Catppuccin Macchiato
+Catppuccin Mocha
+Rosé Pine
+Rosé Pine Dawn
+Gruvbox Dark
+Ivory
+Pastel
+NvChad Onedark
+Parakeet TDT 0.6B v3
+RA!DEN's awesome list
+LearnHarness
+Learning Harness
+Hamburgefonstiv 0123 漢字
+Ant Ling
+Baseten
+Cerebras
+Fireworks
+Hugging Face
+Kimi For Coding
+Meta
+MiniMax
+MiniMax CN
+Moonshot AI
+Moonshot AI CN
+NVIDIA
+OpenCode Zen
+OpenCode Go
+Qwen Token Plan Team
+Qwen Token Plan Team CN
+Qwen Token Plan Individual
+Qwen Token Plan Individual CN
+Qwen Token Plan
+Qwen Token Plan CN
+Radius
+Together
+TypeSafe
+Vercel AI Gateway
+xAI
+Xiaomi
+Xiaomi Token Plan AMS
+Xiaomi Token Plan CN
+Xiaomi Token Plan SGP
+Z.AI
+Z.AI Coding CN
+Source Sans 3
+Arial
+CMU Serif
+Courier New
+Georgia
+Helvetica
+Helvetica Neue
+JetBrains Mono
+Menlo
+Times New Roman
+Trebuchet MS
+Verdana
+Claude Opus
+Claude Sonnet
+Claude Haiku
+Claude Fable
+Português / English
+Português (Brasil)
+English (original)
+Idioma / Language
+API
+FSRS
+SMILES
+ABC
+TikZ
+Pi
