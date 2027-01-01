@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { parseHTML } from "linkedom";
-import { cssDeclarations, drawPage, webFrames } from "../components/simulation/web-page.ts";
+import { cssDeclarations, drawPage, pageSource, webFrames } from "../components/simulation/web-page.ts";
 import { parseSimulation, type WebSimulation } from "../src/core/index.ts";
 
 const HTML = `<h1>Books</h1><div class="book"><h3>Emma</h3><a href="/emma">see</a></div><div class="book"><h3>Dune</h3></div>`;
@@ -18,10 +18,15 @@ describe("web simulations", () => {
 		assert.deepEqual([initial.hits, initial.found, initial.columns], [[], null, []]);
 		assert.equal(steps[0]!.found, 2);
 		assert.deepEqual(steps[1]!.columns, [{ name: "title", values: ["Emma", "Dune"] }]);
-		assert.deepEqual(steps[2]!.columns, [{ name: "title", values: ["Emma", "Dune"] }, { name: "link", values: ["/emma", ""] }]);
+		assert.deepEqual(steps[2]!.columns, [{ name: "title", values: ["Emma", "Dune"] }, { name: "link", values: ["/emma", null] }]);
 		assert.equal(steps[2]!.found, 1);
 		assert.equal(steps[3]!.found, 0, "finding nothing is a result, not an error");
 		assert.equal(steps[3]!.columns.length, 2, "collected data stays");
+	});
+
+	it("prints from what it collected, like the code", () => {
+		const { steps } = webFrames(page(), read('1 extract h3 => titles :: a\n2 var n = len(titles) ; print "{titles[1]}: {n}" :: b'));
+		assert.deepEqual([steps[1]!.vars, steps[1]!.output, steps[1]!.found, steps[0]!.output], [[["n", "2"]], ["Dune: 2"], null, []]);
 	});
 
 	it("says when a selector isn't the one in the code", () => {
@@ -41,6 +46,22 @@ describe("web simulations", () => {
 		assert.match(html, /<img alt="cover"/);
 		assert.match(html, /<button tabindex="-1">Send/);
 		assert.match(html, /<p[^>]*data-sim-hit[^>]*>ok/);
+	});
+
+	it("shows the HTML the selectors run on, and which lines each element owns", () => {
+		const lines = pageSource(page(`<h1>Books</h1><div class="book" hidden><h3>Emma</h3>new <img src="a.png"></div>`));
+		assert.deepEqual(lines.map(({ depth, text }) => `${"  ".repeat(depth)}${text}`), [
+			"<h1>Books</h1>", '<div class="book" hidden>', "  <h3>Emma</h3>", "  new", '  <img src="a.png">', "</div>",
+		]);
+		const book = lines[1]!.elements[0]!;
+		assert.deepEqual(lines.filter(({ elements }) => elements.includes(book)).length, 5);
+	});
+
+	it("draws siblings that share a class as cards", () => {
+		const { document } = parseHTML("<html><body><div id=host></div></body></html>");
+		const host = document.querySelector("#host")! as unknown as ShadowRoot;
+		drawPage(host, page('<div class="item"><b>A</b></div><div class="item sold"><b>B</b></div><div class="note"><b>C</b></div>'), { hits: [], styles: [] });
+		assert.deepEqual([...(host as unknown as Element).querySelectorAll("[data-sim-item]")].map(node => node.textContent), ["A", "B"]);
 	});
 
 	it("accepts plain declarations only", () => {

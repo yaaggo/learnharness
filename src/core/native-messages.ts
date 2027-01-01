@@ -80,6 +80,7 @@ export interface LhMarkerMessage {
 	customType:
 		| "graph-context"
 		| "study-division"
+		| "simulation-note"
 		| "probe-handoff"
 		| "subagent-steer"
 		| "subagent-abort"
@@ -175,7 +176,7 @@ export function isSideQuestionMarker(m: LhMessage | AgentMessage | undefined): b
 export function isNeutralTailMarker(m: LhMessage | AgentMessage | undefined): boolean {
 	if ((m as { role?: string } | undefined)?.role !== "custom") return false;
 	const type = (m as LhMarkerMessage).customType;
-	return type === "side-question" || type === "side-question-told" || type === "compaction" || type === "plan-block" || type === "study-division";
+	return type === "side-question" || type === "side-question-told" || type === "compaction" || type === "plan-block" || type === "study-division" || type === "simulation-note";
 }
 
 function tailIgnoringNeutralMarkers<T>(messages: readonly T[]): readonly T[] {
@@ -1286,7 +1287,7 @@ export function nativeInputCause(message: AgentMessage, history: readonly AgentM
 	if (message.role === "custom") {
 		if (["probe-handoff", "subagent-steer", "subagent-abort"].includes(message.customType)) return "automatic";
 		if (["practice-thinking", "plugin-problem-submission", "practice-next"].includes(message.customType)) return "learner";
-		return ["graph-context", "study-division", "plan-block", "problem-dismissed", "selected-practice-dismissed", "compaction", "side-question", "side-question-told"].includes(message.customType) ? "neutral" : "unrecognizable";
+		return ["graph-context", "study-division", "simulation-note", "plan-block", "problem-dismissed", "selected-practice-dismissed", "compaction", "side-question", "side-question-told"].includes(message.customType) ? "neutral" : "unrecognizable";
 	}
 	if (message.role === "toolResult") {
 		const pluginAnswer = readPluginQuestionAnswer(message.details);

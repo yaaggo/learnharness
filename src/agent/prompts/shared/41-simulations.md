@@ -19,13 +19,13 @@ for book in soup.select(".book"):
 
 A step is `line actions :: caption`. Lines count from 1 in the code section; `2-3` is a range, `-` is no line; ` ; ` separates actions.
 
-- `web` — `--- page` (short HTML). Actions: `select SEL`, `extract SEL in GROUP => column` (`a@href` reads an attribute), `style SEL { css }`.
-- `algo` — `--- data`, one per line: `nums = [5, 2]`, `stack s = []`, `queue q = [1]`, `ages = {"Ana": 30}`, `i = 0`. Actions, positions from 0 or a key: `at nums i=0 j=1`, `swap nums 0 1`, `set nums 2 9`, `set ages "Bia" 25`, `push s 4`, `pop s` (last), `shift q` (first), `done nums 3`, `var i = 1`, `print text`.
+- `web` — `--- page` (short HTML). Actions: `select SEL`, `extract SEL in GROUP => column` (`a@href` reads an attribute), `style SEL { css }`, `var`, `print`.
+- `algo` — `--- data`, one per line: `nums = [5, 2]`, `stack s = []`, `queue q = [1]`, `ages = {"Ana": 30}`, `tree t = 8(3(1, 6), 10(, 14))`, `i = 0`. Actions, positions from 0, or a key, or a tree node's value: `at nums i=0 j=1`, `swap nums 0 1`, `set nums 2 9`, `set ages "Bia" 25`, `push s 4`, `pop s` (last), `shift q` (first), `done nums 3`, `var i = 1`, `print text`. Recursion: `call f(3)` stacks a call, `return 6` ends the top one; no data needed.
 - `http` — `--- routes`: `GET /books/7 => 200 {"id": 7}`. Actions: `send GET /books/7`, `reply`, `var`, `print`.
 - `sql` — `--- table books(title, price)`, then rows like `Emma, 9`. Actions: `mark books where price < 10`, `query SELECT …`; `query` alone runs the code shown. SELECT only.
 
-The app computes matches, tables, list states and replies from the scene, so captions say why, never counts or results. It does not run your code: work out `var` and `print` values exactly.
+The app computes matches, tables, states and replies from the scene, so captions say why, never counts or results. It does not run your code, but it works out arithmetic over the scene: write `var mid = (lo + hi) // 2`, `var x = nums[mid]`, `at nums mid`, `print {total}` rather than results. Any other value you type is shown as is, so make it exact.
 
-In the text of a question or problem, a simulation shows only code and scene until he answers, then unlocks. Put it there when working out the result is the exercise, and don't give the outcome away around it. Never put one in an option.
+In the text of a question or problem, a simulation shows only code and scene (a page with its HTML) until he answers, then unlocks. Put it there when working out the result is the exercise, don't repeat the scene in the text, and don't give the outcome away. Never put one in an option.
 
-What fits no kind (trees, graphs, recursion, drawing) goes in mermaid, or `demo` when he should operate it.
+What fits no kind (graphs, drawing, a system to play with) goes in mermaid or `demo`.

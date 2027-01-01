@@ -7,7 +7,7 @@ import { createContext, useContext, useLayoutEffect, useState, type RefObject } 
  * steps are the answer. Host UI locks with the context. Plugin question text
  * mounts as its own Markdown tree, so the host marks the element around it.
  */
-export const SimulationLockContext = createContext<false | "question" | "problem">(false);
+export const SimulationLockContext = createContext<false | "question" | "option" | "problem">(false);
 export const SIMULATION_LOCK_ATTRIBUTE = "data-simulation-locked";
 
 /** The simulation the tutor is writing right now, if any (unfinishedSimulation). */
@@ -17,7 +17,7 @@ export const WritingSimulationContext = createContext<string | null>(null);
 export const ProblemReleasedContext = createContext<(toolCallId: string) => boolean>(() => false);
 
 /** null until known, so an unlocked state is never assumed. */
-export function useSimulationLock(root: RefObject<HTMLElement | null>): boolean | "question" | "problem" | null {
+export function useSimulationLock(root: RefObject<HTMLElement | null>): boolean | "question" | "option" | "problem" | null {
 	const locked = useContext(SimulationLockContext);
 	const [marked, setMarked] = useState<boolean | null>(null);
 	useLayoutEffect(() => {
