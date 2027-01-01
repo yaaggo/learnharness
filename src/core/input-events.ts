@@ -49,6 +49,7 @@ import {
 	pendingProblemDismissalOf,
 } from "./native-messages.ts";
 import { QUESTION_TOOLS, toolQuestionKind } from "./pending.ts";
+import { newSimulationNote, simulationNote, withPracticeSimulationNote, withSimulationNote } from "./simulation-note.ts";
 import { shapeOfRecord, type ShapedRecord } from "./session-kinds.ts";
 import { isPluginQuestionJson, samePluginQuestionOccurrence, type JsonValue, type PluginQuestionOccurrence } from "./plugin-questions.ts";
 import { preparePluginProblemSubmissionImages, type PluginProblemSubmissionImages } from "./plugin-submissions.ts";
@@ -323,14 +324,16 @@ export function inputAppends(
 			throw new ChatInputError("Plugin problem submissions require canonical server validation");
 		case "plugin-question-answer":
 			throw new ChatInputError("Plugin question answers require canonical server validation");
-		case "text":
-			return [...dismissalConclusion(record), newUserMessage(input.text, input.images)];
+		case "text": {
+			const note = simulationNote(record.messages);
+			return [...dismissalConclusion(record), ...(note ? [newSimulationNote(note)] : []), newUserMessage(input.text, input.images)];
+		}
 		case "answer": {
 			const pending = danglingQuestionOf(record.messages);
 			if (!pending || pending.toolCallId !== input.toolCallId) {
 				throw new ChatInputError("answer input targets no pending question call");
 			}
-			return [newAnswerResult(input.toolCallId, pending.tool, input.answer)];
+			return [withSimulationNote(newAnswerResult(input.toolCallId, pending.tool, input.answer), record.messages)];
 		}
 		case "continue":
 			return dismissalConclusion(record);
@@ -346,7 +349,7 @@ export function inputAppends(
 				throw new ChatInputError("thinking input targets no active problem");
 			}
 			if (active.pluginProblem) throw new ChatInputError("This problem requires its registered submission editor");
-			return [...dismissalConclusion(record), newThinkingMessage(input.problemCallId, input.text, input.images)];
+			return [...dismissalConclusion(record), withPracticeSimulationNote(newThinkingMessage(input.problemCallId, input.text, input.images), record.messages)];
 		}
 		case "next": {
 			// Honest 400s, the thinking gate's discipline: the signal is a

@@ -147,7 +147,7 @@ describe("client and server steps", () => {
 		const { initial, steps } = httpFrames(as(parsed(HTTP, "http"), "http"));
 		assert.deepEqual(initial.messages, []);
 		assert.deepEqual(steps[1]!.messages, [{ from: "client", method: "GET", path: "/books/7", body: "" }, { from: "server", status: 200, body: '{"id": 7}' }]);
-		assert.equal(steps[1]!.fresh, 1);
+		assert.deepEqual([steps[0]!.route, steps[1]!.fresh, steps[1]!.route, steps[2]!.route], [null, 1, 0, null]);
 		assert.deepEqual(steps[2]!.messages.at(-1), { from: "server", status: 404, body: "" });
 		assert.deepEqual(steps[3]!.messages.at(-1), { from: "server", status: 201, body: "" });
 		assert.deepEqual(steps[3]!.vars, [["res", "Response"]]);
@@ -184,5 +184,63 @@ describe("table steps", () => {
 		assert.match(refused(SQL.replace("Emma, 30", "Emma, 30, 1"), "sql").error, /books/);
 		assert.match(refused(SQL.replace("mark books", "mark films"), "sql").error, /films/);
 		assert.match(refused(SQL.replace("books(title, price)", "books;drop(title)"), "sql").error, /table/);
+	});
+});
+
+const play = (data: string, steps: string, language = "python") => listFrames(as(parsed(`--- data\n${data}\n--- code ${language}\na\nb\nc\n--- steps\n${steps}`, "algo"), "algo")).steps;
+
+describe("values the app works out", () => {
+	it("calculates variables, pointers and printed text from the scene", () => {
+		const steps = play("nums = [3, 8, 12, 17]\nages = {\"Ana\": 30}\nlo = 0\nhi = 3\nname = \"Ana\"",
+			'1 var mid = (lo + hi) // 2 ; at nums mid lo=lo\n1 var x = nums[mid] * 2 ; var lo += 1 ; var last = nums[-1]\n1 set ages name ages[name] + 1 ; push nums len(nums) ; print "{name} tem {ages[name]}"\n1 var big = x > 10 ; var half = x / 2');
+		assert.deepEqual(steps[0]!.vars.at(-1), ["mid", "1"]);
+		assert.deepEqual(steps[0]!.lists[0]!.marks, { 0: "lo", 1: "mid" });
+		assert.deepEqual(steps[1]!.vars, [["lo", "1"], ["hi", "3"], ["name", '"Ana"'], ["mid", "1"], ["x", "16"], ["last", "17"]]);
+		assert.deepEqual([steps[2]!.lists[1]!.items, steps[2]!.lists[0]!.items.at(-1), steps[2]!.output], [["31"], "4", ["Ana tem 31"]]);
+		assert.deepEqual(steps[3]!.vars.slice(-2), [["big", "True"], ["half", "8.0"]]);
+	});
+
+	it("follows the language of the code", () => {
+		const js = play("n = 5", "1 var half = n / 2 ; var even = n % 2 === 0 ; var back = (0 - n) % 3", "javascript");
+		assert.deepEqual(js[0]!.vars.slice(1), [["half", "2.5"], ["even", "false"], ["back", "-2"]]);
+		assert.deepEqual(play("n = 5", "1 var back = (0 - n) % 3")[0]!.vars[1], ["back", "1"]);
+	});
+
+	it("leaves text that isn't arithmetic over known names as written", () => {
+		const text = ["2027-10-12", "Response 200", '{ id: 7, t: "Emma" }', '"a - b"', "total + 1", "fatorial(3)", "-5", "3"];
+		const steps = play("n = 1", text.map(value => `1 var v = ${value}`).join("\n"));
+		assert.deepEqual(steps.map(({ vars }) => vars[1]![1]), text);
+		assert.deepEqual(play("s = []", '1 push s a() ; push s "n" ; print {x} n')[0]!.lists[0]!.items, ["a()", "n"]);
+	});
+
+	it("stops where the code would stop", () => {
+		for (const [action, message] of [["var x = nums[9]", /nothing at 9/], ["var x = n / 0", /zero/], ["at nums n", /position 5/], ['var x = n + "a"', /calculated/]] as const) {
+			assert.throws(() => play("nums = [1]\nn = 5", `1 ${action}`), message);
+		}
+	});
+});
+
+describe("trees and calls", () => {
+	it("reads a tree, its empty places, and follows nodes by value", () => {
+		const steps = play("tree t = 8(3(1, 6), 10(, 14))\nseen = []\nnode = 3", "1 at t 8\n2 at t node ; done t 8\n2 push seen 1 ; done t 1 3");
+		const [tree] = steps[0]!.lists;
+		assert.deepEqual([tree!.items, tree!.children], [["8", "3", "1", "6", "10", "14"], [[1, 4], [2, 3], [], [], [null, 5], []]]);
+		assert.deepEqual([steps[1]!.lists[0]!.marks, steps[1]!.lists[0]!.done], [{ 1: "node" }, [0]]);
+		assert.deepEqual(steps[2]!.lists[0]!.done, [0, 2, 1]);
+	});
+
+	it("rejects what a tree can't do", () => {
+		for (const [data, action, message] of [["tree t = 1(2, 2)", "at t 2", /more than one/], ["tree t = 1", "at t 9", /no node "9"/], ["tree t = 1", "push t 2", /tree/]] as const) {
+			assert.throws(() => play(data, `1 ${action}`), message);
+		}
+		assert.match(refused("--- data\ntree t = 1(2(3(4(5(6)))))\n--- code py\na\n--- steps\n1 at t 1", "algo").error, /levels/);
+	});
+
+	it("stacks calls and shows each return for one step, without a data section", () => {
+		const source = "--- code python\na\nb\n--- steps\n1 call f(3)\n1 call f(2)\n2 return 1\n2 return 3 * 2\n2 - :: end";
+		const { steps } = listFrames(as(parsed(source, "algo"), "algo"));
+		assert.deepEqual(steps.map(({ calls }) => calls), [[{ text: "f(3)" }], [{ text: "f(3)" }, { text: "f(2)" }], [{ text: "f(3)" }, { text: "f(2)", returned: "1" }], [{ text: "f(3)", returned: "6" }], []]);
+		assert.match(refused("--- code python\na\n--- steps\n1 var x = 1", "algo").error, /data/);
+		assert.throws(() => listFrames(as(parsed(source.replace("1 call f(3)\n1 call f(2)\n", "1 call f(1)\n2 return 1\n"), "algo"), "algo")), /no call/);
 	});
 });

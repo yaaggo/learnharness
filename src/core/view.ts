@@ -553,6 +553,9 @@ function projectMarker(marker: LhMarkerMessage, messageIndex: number, out: LhVie
 			// loud transcript pills. Its quiet speech-bubble reopens the saved
 			// conversation in the floating/docked companion.
 			return;
+		case "simulation-note":
+			// For the tutor only: the learner already saw the plain code.
+			return;
 		case "problem-dismissed":
 			// UI-only (the ask-style dismissal): the synthesized conclude
 			// pair — which rides the NEXT input — carries the record's face.

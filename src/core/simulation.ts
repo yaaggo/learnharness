@@ -1,38 +1,42 @@
 /**
  * Code simulations: a short `sim` fence the tutor writes, read here into a
  * scene, a code sample and steps. Everything shown as a result is computed
- * from the scene, never taken from the tutor's text, except `var` and `print`
- * (the app doesn't execute the sample).
+ * from the scene, never taken from the tutor's text. The app doesn't execute the
+ * sample: a literal `var`, `print` or `return` value is the tutor's word, while
+ * arithmetic over the scene is worked out here (simulation-values.ts).
  *
  * Algorithm and client/server states are computed here. Selectors need a DOM
  * (components/simulation/web-page.ts) and queries a database
  * (src/server/simulation-sql.ts).
  */
 
+import { fail, itemText, printedText, SimulationError, splitOutside, unquote, variableText, type Names } from "./simulation-values.ts";
+
 export const SIMULATION_LANGUAGE = "sim";
 
-export const SIMULATION_LIMITS = { bytes: 16 * 1024, steps: 12, lines: 40, elements: 200, items: 30, rows: 20, tables: 3, columns: 8 } as const;
+export const SIMULATION_LIMITS = { bytes: 16 * 1024, steps: 12, lines: 40, elements: 200, items: 30, rows: 20, tables: 3, columns: 8, nodes: 31, depth: 5 } as const;
 
-export class SimulationError extends Error {}
-const fail = (message: string): never => { throw new SimulationError(message); };
+export { SimulationError };
 
 export interface SimulationCode { language: string; lines: string[] }
 /** 1-based code lines; 0 when the step has none. */
 export interface SimulationStep<Action> { from: number; to: number; actions: Action[]; caption: string }
 
-type Show = { type: "var"; name: string; value: string } | { type: "print"; text: string };
+export type Show = { type: "var"; name: string; value: string } | { type: "print"; text: string };
 export type WebAction = { type: "select"; selector: string } | { type: "extract"; selector: string; attribute?: string; scope?: string; column: string }
-	| { type: "style"; selector: string; declarations: string };
-/** `at` is a position from 0, or a key of a dictionary. */
+	| { type: "style"; selector: string; declarations: string } | Show;
+/** `at` is raw text: a position from 0, a dictionary's key, a tree node's value,
+ * or something to work out, such as the name of a variable. */
 export type ListAction = { type: "at"; list: string; marks: { at: string; label: string }[] } | { type: "swap"; list: string; a: string; b: string }
 	| { type: "set"; list: string; at: string; value: string } | { type: "push"; list: string; value: string } | { type: "pop"; list: string; at?: string }
-	| { type: "shift"; list: string } | { type: "done"; list: string; at: string[] } | Show;
+	| { type: "shift"; list: string } | { type: "done"; list: string; at: string[] } | { type: "call"; text: string } | { type: "return"; value: string } | Show;
 export type HttpAction = { type: "send"; method: string; path: string; body: string } | { type: "reply" } | Show;
 export type SqlAction = { type: "mark"; table: string; where: string } | { type: "query"; sql: string };
 
-export type ListKind = "list" | "stack" | "queue" | "dict";
-/** A dictionary keeps its keys beside its items. */
-export interface SimulationList { name: string; kind: ListKind; items: string[]; keys?: string[] }
+export type ListKind = "list" | "stack" | "queue" | "dict" | "tree";
+/** A dictionary keeps its keys beside its items. A tree lists its nodes from
+ * the root down, with each node's children; null is an empty place. */
+export interface SimulationList { name: string; kind: ListKind; items: string[]; keys?: string[]; children?: (number | null)[][] }
 export interface SimulationRoute { method: string; path: string; status: number; body: string }
 export interface SimulationTable { name: string; columns: string[]; rows: (string | number | null)[][] }
 
@@ -47,30 +51,7 @@ export type ParsedSimulation = { ok: true; simulation: Simulation } | { ok: fals
 
 // ─── text helpers ────────────────────────────────────────────────────────────
 
-const CLOSERS: Record<string, string> = { "(": ")", "[": "]", "{": "}" };
-
-/** Split on a one-character separator outside quotes and brackets. */
-function splitOutside(text: string, separator: string): string[] {
-	const parts: string[] = [];
-	const open: string[] = [];
-	let quote = "", start = 0;
-	for (let i = 0; i < text.length; i++) {
-		const char = text[i]!;
-		if (quote) {
-			if (char === "\\") i++;
-			else if (char === quote) quote = "";
-		} else if (char === '"' || (char === "'" && !/\w/.test(text[i - 1] ?? ""))) {
-			// A quote that never closes is an apostrophe or a stray mark.
-			if (text.indexOf(char, i + 1) >= 0) quote = char;
-		} else if (CLOSERS[char]) open.push(CLOSERS[char]!);
-		else if (char === open.at(-1)) open.pop();
-		else if (char === separator && !open.length) { parts.push(text.slice(start, i)); start = i + 1; }
-	}
-	return [...parts, text.slice(start)].map(part => part.trim());
-}
 export const splitActions = (text: string): string[] => splitOutside(text, ";").filter(Boolean);
-
-const unquote = (text: string) => /^(["'`]).*\1$/s.test(text) && text.length > 1 ? text.slice(1, -1) : text;
 
 function listItems(text: string): string[] {
 	const inner = text.trim().slice(1, -1).trim();
@@ -116,15 +97,16 @@ const filled = (lines: string[]) => lines.map(line => line.trim()).filter(Boolea
 const NAME = /^[\p{L}_][\p{L}\p{N}_.]*$/u;
 
 function showAction(verb: string, rest: string): Show | undefined {
-	if (verb === "print") return { type: "print", text: unquote(rest) };
+	if (verb === "print") return { type: "print", text: rest };
 	if (verb !== "var") return undefined;
-	const at = rest.indexOf("=");
-	const name = rest.slice(0, at).trim();
-	if (at < 1 || !name) fail("var needs a name and a value");
-	return { type: "var", name, value: rest.slice(at + 1).trim() };
+	const match = /^([^=]+?)\s*(\*\*|\/\/|[-+*/%])?=(?!=)\s*([\s\S]*)$/.exec(rest);
+	if (!match) return fail("var needs a name and a value");
+	return { type: "var", name: match[1]!, value: match[2] ? `${match[1]} ${match[2]} (${match[3]})` : match[3]! };
 }
 
 function webAction(verb: string, rest: string): WebAction {
+	const show = showAction(verb, rest);
+	if (show) return show;
 	if (verb === "select" && rest) return { type: "select", selector: rest };
 	if (verb === "style") {
 		const match = /^(.+?)\s*\{([\s\S]*)\}$/.exec(rest);
@@ -143,19 +125,23 @@ function webAction(verb: string, rest: string): WebAction {
 function listAction(verb: string, rest: string): ListAction {
 	const show = showAction(verb, rest);
 	if (show) return show;
+	if (verb === "call") return rest ? { type: verb, text: rest } : fail("call needs the function called");
+	if (verb === "return") return { type: verb, value: rest };
 	const [list = "", ...args] = splitOutside(rest.replace(/\s+/g, " "), " ").filter(Boolean);
 	if (!["at", "swap", "set", "push", "pop", "shift", "done"].includes(verb)) return fail(`unknown action "${verb}"`);
 	if (!list) return fail(`${verb} needs a list name`);
 	if (verb === "shift") return { type: verb, list };
-	if (verb === "pop") return { type: verb, list, ...(args[0] ? { at: unquote(args[0]) } : {}) };
+	if (verb === "pop") return { type: verb, list, ...(args[0] ? { at: args[0] } : {}) };
 	if (!args.length) return fail(`${verb} needs a position or a value`);
-	if (verb === "push") return { type: verb, list, value: unquote(rest.slice(list.length).trim()) };
-	if (verb === "set") return { type: verb, list, at: unquote(args[0]!), value: unquote(rest.slice(list.length).trim().slice(args[0]!.length).replace(/^\s*=?\s*/, "")) };
+	if (verb === "push") return { type: verb, list, value: rest.slice(list.length).trim() };
+	if (verb === "set") return { type: verb, list, at: args[0]!, value: rest.slice(list.length).trim().slice(args[0]!.length).replace(/^\s*=?\s*/, "") };
 	if (verb === "swap") return args.length === 2 ? { type: verb, list, a: args[0]!, b: args[1]! } : fail("swap needs two positions");
-	if (verb === "done") return { type: verb, list, at: args.map(unquote) };
+	if (verb === "done") return { type: verb, list, at: args };
 	return { type: "at", list, marks: args.map(arg => {
 		const split = /^["'].*["']$/.test(arg) ? -1 : arg.lastIndexOf("=");
-		return { at: unquote(arg.slice(split + 1)), label: split > 0 ? arg.slice(0, split) : "" };
+		// `at nums i` shows the pointer's own name.
+		const at = arg.slice(split + 1);
+		return { at, label: split > 0 ? arg.slice(0, split) : NAME.test(at) ? at : "" };
 	}) };
 }
 
@@ -202,9 +188,10 @@ function readSteps<Action>(lines: string[], codeLines: number, read: (verb: stri
 function readData(lines: string[]): Pick<ListSimulation, "lists" | "vars"> {
 	const lists: ListSimulation["lists"] = [], vars: ListSimulation["vars"] = [];
 	for (const line of filled(lines)) {
-		const match = /^(?:(list|stack|queue|dict)\s+)?([^=]+?)\s*=\s*(.+)$/.exec(line);
+		const match = /^(?:(list|stack|queue|dict|tree)\s+)?([^=]+?)\s*=\s*(.+)$/.exec(line);
 		if (!match || !NAME.test(match[2]!)) return fail(`can't read the data line "${line.slice(0, 40)}"`);
 		const [, kind, name, value] = match;
+		if (kind === "tree") { lists.push({ name: name!, kind, ...readTree(value!) }); continue; }
 		if (/^\[.*\]$/.test(value!)) {
 			const items = listItems(value!);
 			if (items.length > SIMULATION_LIMITS.items) fail(`more than ${SIMULATION_LIMITS.items} items`);
@@ -217,8 +204,24 @@ function readData(lines: string[]): Pick<ListSimulation, "lists" | "vars"> {
 			lists.push({ name: name!, kind: "dict", keys: entries.map(([key]) => key), items: entries.map(([, item]) => item) });
 		} else vars.push([name!, value!]);
 	}
-	if (!lists.length && !vars.length) fail("the data is missing");
 	return { lists, vars };
+}
+
+/** `8(3(1, 6), 10(, 14))`: a value, then its children. */
+function readTree(text: string): Required<Pick<SimulationList, "items" | "children">> {
+	const items: string[] = [], children: (number | null)[][] = [];
+	const read = (node: string, depth: number): number | null => {
+		if (!node || node === "-") return null;
+		const match = /^("[^"]*"|'[^']*'|[^()]+?)\s*(?:\(([\s\S]*)\))?$/.exec(node);
+		if (!match) return fail(`can't read the tree at "${node.slice(0, 30)}"`);
+		if (items.length >= SIMULATION_LIMITS.nodes || depth > SIMULATION_LIMITS.depth) fail(`a tree can have ${SIMULATION_LIMITS.nodes} nodes in ${SIMULATION_LIMITS.depth} levels`);
+		const at = items.push(unquote(match[1]!)) - 1;
+		children.push([]);
+		children[at] = match[2] === undefined ? [] : splitOutside(match[2], ",").map(child => read(child, depth + 1));
+		return at;
+	};
+	if (read(text, 1) === null) fail("the tree is empty");
+	return { items, children };
 }
 
 function readRoutes(lines: string[]): SimulationRoute[] {
@@ -266,7 +269,11 @@ export function parseSimulation(source: string, meta = ""): ParsedSimulation {
 				const url = head.map(line => /^url:\s*(.+)$/i.exec(line)?.[1]).find(Boolean) ?? "";
 				return { ok: true, simulation: { kind, code, url, html, steps: steps(webAction) } };
 			}
-			case "algo": return { ok: true, simulation: { kind, code, ...readData(scene("data")), steps: steps(listAction) } };
+			case "algo": {
+				const simulation: ListSimulation = { kind, code, ...readData(section("data")?.lines ?? []), steps: steps(listAction) };
+				if (!simulation.lists.length && !simulation.vars.length && !usesCalls(simulation)) fail("the data is missing");
+				return { ok: true, simulation };
+			}
 			case "http": return { ok: true, simulation: { kind, code, routes: readRoutes(scene("routes")), steps: steps(httpAction) } };
 			case "sql": {
 				const tables = parts.sections.filter(({ name }) => name === "table").map(readTable);
@@ -281,6 +288,23 @@ export function parseSimulation(source: string, meta = ""): ParsedSimulation {
 	}
 }
 
+/** Why a finished fence in this text can't be shown, for the tutor. Selectors
+ * and queries are only tried where they run, so those failures aren't here. */
+export function simulationProblems(text: string): string[] {
+	return [...text.matchAll(/^[ \t]*(`{3,}|~{3,})sim\b([^\n]*)\n([\s\S]*?)^[ \t]*\1[ \t]*$/gm)].flatMap(([, , meta, source]) => {
+		const parsed = parseSimulation(source!, meta);
+		if (!parsed.ok) return [parsed.error];
+		try {
+			if (parsed.simulation.kind === "algo") listFrames(parsed.simulation);
+			if (parsed.simulation.kind === "http") httpFrames(parsed.simulation);
+			return [];
+		} catch (error) {
+			if (error instanceof SimulationError) return [error.message];
+			throw error;
+		}
+	});
+}
+
 /** The text of a simulation still being written at the end of a message. */
 export function unfinishedSimulation(text: string): string | null {
 	const opener = [...text.matchAll(/^[ \t]*(`{3,}|~{3,})sim\b[^\n]*(?:\n|$)/gm)].at(-1);
@@ -291,16 +315,22 @@ export function unfinishedSimulation(text: string): string | null {
 
 // ─── computed states ─────────────────────────────────────────────────────────
 
-interface Shown { vars: [string, string][]; output: string[] }
+export interface Shown { vars: [string, string][]; output: string[] }
 /** `initial` is the scene before any code runs; `steps[i]` is after step i. */
 export interface Frames<Frame> { initial: Frame; steps: Frame[] }
 
-function show(state: Shown, action: Show): void {
-	if (action.type === "print") { state.output.push(action.text); return; }
+export function show(state: Shown, action: Show, names: Names): void {
+	if (action.type === "print") { state.output.push(printedText(action.text, names)); return; }
+	const value = variableText(action.value, names);
 	const known = state.vars.find(([name]) => name === action.name);
-	if (known) known[1] = action.value;
-	else state.vars.push([action.name, action.value]);
+	if (known) known[1] = value;
+	else state.vars.push([action.name, value]);
 }
+
+export const namesOf = (code: SimulationCode, vars: [string, string][], lists: readonly SimulationList[] = []): Names => ({
+	python: !/^(?:js|jsx|ts|tsx|javascript|typescript|java|c|cpp|cs|csharp|go|rust|php|kotlin|swift)$/i.test(code.language),
+	read: name => vars.find(([known]) => known === name)?.[1] ?? lists.find(list => list.name === name && list.kind !== "tree"),
+});
 
 function play<Frame, Action>(initial: Frame, steps: SimulationStep<Action>[], begin: (frame: Frame) => void, apply: (frame: Frame, action: Action) => void): Frames<Frame> {
 	let current = initial;
@@ -313,17 +343,43 @@ function play<Frame, Action>(initial: Frame, steps: SimulationStep<Action>[], be
 }
 
 export interface ListState extends SimulationList { marks: Record<number, string>; done: number[] }
-export type ListFrame = Shown & { lists: ListState[] };
+/** The first call is at the bottom. A returned one is shown for one step. */
+export interface CallState { text: string; returned?: string }
+export type ListFrame = Shown & { lists: ListState[]; calls: CallState[] };
+
+export const usesCalls = (simulation: ListSimulation) => simulation.steps.some(step => step.actions.some(({ type }) => type === "call"));
 
 export function listFrames(simulation: ListSimulation): Frames<ListFrame> {
-	const initial: ListFrame = { lists: simulation.lists.map(list => ({ ...list, marks: {}, done: [] })), vars: simulation.vars, output: [] };
-	return play(initial, simulation.steps, frame => { for (const list of frame.lists) list.marks = {}; }, (frame, action) => {
-		if (action.type === "var" || action.type === "print") { show(frame, action); return; }
+	const initial: ListFrame = { lists: simulation.lists.map(list => ({ ...list, marks: {}, done: [] })), vars: simulation.vars, output: [], calls: [] };
+	return play(initial, simulation.steps, frame => {
+		for (const list of frame.lists) list.marks = {};
+		frame.calls = frame.calls.filter(({ returned }) => returned === undefined);
+	}, (frame, action) => {
+		const names = namesOf(simulation.code, frame.vars, frame.lists);
+		if (action.type === "var" || action.type === "print") { show(frame, action, names); return; }
+		if (action.type === "call") {
+			if (frame.calls.length >= SIMULATION_LIMITS.steps) fail("too many calls");
+			frame.calls.push({ text: action.text });
+			return;
+		}
+		if (action.type === "return") {
+			const call = frame.calls.findLast(({ returned }) => returned === undefined) ?? fail("return has no call to end");
+			call.returned = itemText(action.value, names);
+			return;
+		}
 		const list = frame.lists.find(({ name }) => name === action.list) ?? fail(`there is no list "${action.list}"`);
-		const inside = (at: string): number => {
-			if (list.keys) return list.keys.includes(at) ? list.keys.indexOf(at) : fail(`${list.name} has no key "${at}"`);
-			if (!/^\d+$/.test(at)) return fail(`"${at}" is not a position`);
-			return Number(at) < list.items.length ? Number(at) : fail(`${list.name} has no position ${at}`);
+		const inside = (raw: string): number => {
+			const exact = unquote(raw);
+			if (list.keys || list.children) {
+				const named = list.keys ?? list.items;
+				const wanted = named.includes(exact) ? exact : itemText(raw, names);
+				if (named.indexOf(wanted) !== named.lastIndexOf(wanted)) fail(`${list.name} has more than one "${wanted}"`);
+				return named.includes(wanted) ? named.indexOf(wanted) : fail(`${list.name} has no ${list.keys ? "key" : "node"} "${wanted}"`);
+			}
+			const text = itemText(raw, names);
+			if (!/^-?\d+$/.test(text)) return fail(`"${text}" is not a position`);
+			const at = Number(text) < 0 && names.python ? list.items.length + Number(text) : Number(text);
+			return at >= 0 && at < list.items.length ? at : fail(`${list.name} has no position ${text}`);
 		};
 		const mark = (...positions: number[]) => { for (const at of positions) list.marks[at] ??= ""; };
 		const add = (value: string) => {
@@ -338,6 +394,7 @@ export function listFrames(simulation: ListSimulation): Frames<ListFrame> {
 			list.marks = {};
 		};
 		if (list.keys && ["swap", "push", "shift"].includes(action.type)) fail(`${list.name} is a dictionary`);
+		if (list.children && !["at", "set", "done"].includes(action.type)) fail(`${action.type} doesn't work on a tree`);
 		switch (action.type) {
 			// Two pointers can meet on the same item.
 			case "at": for (const { at, label } of action.marks) { const position = inside(at); list.marks[position] = [list.marks[position], label].filter(Boolean).join(" "); } break;
@@ -347,10 +404,18 @@ export function listFrames(simulation: ListSimulation): Frames<ListFrame> {
 				mark(a, b);
 				break;
 			}
-			case "set":
-				if (list.keys && !list.keys.includes(action.at)) { add(action.value); list.keys.push(action.at); break; }
-				list.items[inside(action.at)] = action.value; mark(inside(action.at)); break;
-			case "push": add(action.value); break;
+			case "set": {
+				const value = itemText(action.value, names);
+				if (list.keys) {
+					const key = itemText(action.at, names);
+					if (!list.keys.includes(key)) { add(value); list.keys.push(key); break; }
+				}
+				const at = inside(action.at);
+				list.items[at] = value;
+				mark(at);
+				break;
+			}
+			case "push": add(itemText(action.value, names)); break;
 			case "pop": case "shift": {
 				if (!list.items.length) fail(`${list.name} is empty`);
 				const at = action.type === "pop" ? action.at : undefined;
@@ -365,18 +430,20 @@ export function listFrames(simulation: ListSimulation): Frames<ListFrame> {
 
 export type HttpMessage = { from: "client"; method: string; path: string; body: string } | { from: "server"; status: number; body: string };
 /** `fresh` is how many of the last messages this step added. */
-export type HttpFrame = Shown & { messages: HttpMessage[]; fresh: number };
+export type HttpFrame = Shown & { messages: HttpMessage[]; fresh: number; /** The route that answered in this step. */ route: number | null };
 
 export function httpFrames(simulation: HttpSimulation): Frames<HttpFrame> {
-	const initial: HttpFrame = { messages: [], fresh: 0, vars: [], output: [] };
-	return play(initial, simulation.steps, frame => { frame.fresh = 0; }, (frame, action) => {
-		if (action.type === "var" || action.type === "print") { show(frame, action); return; }
+	const initial: HttpFrame = { messages: [], fresh: 0, route: null, vars: [], output: [] };
+	return play(initial, simulation.steps, frame => { frame.fresh = 0; frame.route = null; }, (frame, action) => {
+		if (action.type === "var" || action.type === "print") { show(frame, action, namesOf(simulation.code, frame.vars)); return; }
 		if (action.type === "send") frame.messages.push({ from: "client", method: action.method, path: action.path, body: action.body });
 		else {
 			const sent = frame.messages.filter(message => message.from === "client");
 			const request = sent[frame.messages.length - sent.length] ?? fail("reply has no request to answer");
-			const find = (path: string) => simulation.routes.find(route => route.method === request.method && route.path === path);
-			const route = find(request.path) ?? find(request.path.replace(/[?#].*$/, ""));
+			const find = (path: string) => simulation.routes.findIndex(route => route.method === request.method && route.path === path);
+			const exact = find(request.path), at = exact >= 0 ? exact : find(request.path.replace(/[?#].*$/, ""));
+			const route = simulation.routes[at];
+			if (route) frame.route = at;
 			frame.messages.push({ from: "server", status: route?.status ?? 404, body: route?.body ?? "" });
 		}
 		frame.fresh++;

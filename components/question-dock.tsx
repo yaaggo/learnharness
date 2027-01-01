@@ -951,7 +951,7 @@ function QuestionDockForm({
 					return (
 						<QuestionOptionRow key={opt.value} multiple={qd.mode === "multi-select"} selected={isSel}
 							highlighted={i === kbdIdx} letter={letter} data-kbdrow={i} onClick={() => toggle(i)}>
-								<SimulationLockContext.Provider value="question"><ToolContentResponse>{opt.label}</ToolContentResponse></SimulationLockContext.Provider>
+								<SimulationLockContext.Provider value="option"><ToolContentResponse>{opt.label}</ToolContentResponse></SimulationLockContext.Provider>
 								{kind !== "quiz" && opt.description && (
 									// Option subtext renders in Source Sans 3 (owner's mockup);
 									// the "I don't know" copy stays JetBrains Mono. QUIZ options render

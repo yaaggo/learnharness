@@ -1,4 +1,4 @@
-import { SIMULATION_LIMITS, SimulationError, type Frames, type WebSimulation } from "@/src/core";
+import { namesOf, show, SIMULATION_LIMITS, SimulationError, type Frames, type Shown, type WebSimulation } from "@/src/core";
 
 /**
  * The made-up page of a `web` simulation. The tutor's HTML is parsed into an
@@ -7,8 +7,9 @@ import { SIMULATION_LIMITS, SimulationError, type Frames, type WebSimulation } f
  * load, navigate or take focus.
  */
 
-export interface WebColumn { name: string; values: string[] }
-export interface WebFrame {
+/** null where the element or attribute doesn't exist: the code would stop there. */
+export interface WebColumn { name: string; values: (string | null)[] }
+export interface WebFrame extends Shown {
 	/** Matched elements, as positions in the page's document order. */
 	hits: number[];
 	/** How many elements this step matched; null when it selects nothing. */
@@ -37,12 +38,18 @@ export function webFrames(page: Document, simulation: WebSimulation): Frames<Web
 	const order = new Map(elementsOf(page).map((element, index) => [element, index]));
 	if (order.size > SIMULATION_LIMITS.elements) throw new SimulationError(`the page has more than ${SIMULATION_LIMITS.elements} elements`);
 	const code = simulation.code.lines.join("\n");
-	const initial: WebFrame = { hits: [], found: null, styles: [], columns: [], unseen: null };
+	const initial: WebFrame = { hits: [], found: null, styles: [], columns: [], unseen: null, vars: [], output: [] };
 	let last = initial;
 	const steps = simulation.steps.map(step => {
 		const matched = new Set<Element>();
-		const frame: WebFrame = { ...last, hits: [], found: null, unseen: null };
+		const frame: WebFrame = { ...last, hits: [], found: null, unseen: null, vars: structuredClone(last.vars), output: [...last.output] };
 		for (const action of step.actions) {
+			if (action.type === "var" || action.type === "print") {
+				// An extracted column reads as the list the code builds.
+				const lists = frame.columns.map(({ name, values }) => ({ name, kind: "list" as const, items: values.map(value => value ?? "") }));
+				show(frame, action, namesOf(simulation.code, frame.vars, lists));
+				continue;
+			}
 			if (action.type === "style") {
 				query(page, action.selector);
 				frame.styles = [...frame.styles, { selector: safeSelector(action.selector), declarations: cssDeclarations(action.declarations) }];
@@ -59,12 +66,12 @@ export function webFrames(page: Document, simulation: WebSimulation): Frames<Web
 				? query(page, action.scope).map(scope => query(scope, action.selector)[0] ?? null)
 				: query(page, action.selector);
 			for (const element of targets) if (element) matched.add(element);
-			const values = targets.map(element => !element ? "" : action.attribute ? element.getAttribute(action.attribute) ?? "" : textOf(element));
+			const values = targets.map(element => !element ? null : action.attribute ? element.getAttribute(action.attribute) : textOf(element));
 			const column = { name: action.column, values };
 			frame.columns = frame.columns.some(({ name }) => name === column.name)
 				? frame.columns.map(existing => existing.name === column.name ? column : existing) : [...frame.columns, column];
 		}
-		if (step.actions.some(({ type }) => type !== "style")) {
+		if (step.actions.some(({ type }) => type === "select" || type === "extract")) {
 			frame.found = matched.size;
 			frame.hits = [...matched].map(element => order.get(element)!);
 		}
@@ -72,6 +79,35 @@ export function webFrames(page: Document, simulation: WebSimulation): Frames<Web
 	});
 	return { initial, steps };
 }
+
+/** One line of the page's HTML, and the elements it belongs to. */
+export interface SourceLine { depth: number; text: string; elements: number[] }
+
+/** The HTML the selectors run on, one element per line. Elements that hold
+ * only text stay on one line. */
+export function pageSource(page: Document): SourceLine[] {
+	const order = new Map(elementsOf(page).map((element, index) => [element, index]));
+	const lines: SourceLine[] = [];
+	const write = (node: Node, depth: number, owners: number[]) => {
+		if (node.nodeType === 3) {
+			const text = (node.nodeValue ?? "").replace(/\s+/g, " ").trim();
+			if (text) lines.push({ depth, text, elements: owners });
+			return;
+		}
+		if (node.nodeType !== 1) return;
+		const element = node as Element, tag = element.tagName.toLowerCase();
+		const open = `<${tag}${[...element.attributes].map(({ name, value }) => value ? ` ${name}="${value}"` : ` ${name}`).join("")}>`;
+		const elements = [...owners, order.get(element)!];
+		const close = VOID.has(tag) ? "" : `</${tag}>`;
+		if (!element.children.length) { lines.push({ depth, text: `${open}${textOf(element)}${close}`, elements }); return; }
+		lines.push({ depth, text: open, elements });
+		for (const child of [...element.childNodes]) write(child, depth + 1, elements);
+		lines.push({ depth, text: close, elements });
+	};
+	for (const child of [...page.head?.childNodes ?? [], ...page.body.childNodes]) write(child, 0, []);
+	return lines;
+}
+const VOID = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"]);
 
 // ─── what reaches the screen ─────────────────────────────────────────────────
 
@@ -111,19 +147,21 @@ const BASE = `
 	[data-sim-item] > * { margin: 0; }
 }
 [data-sim-hit] { outline: 2px solid var(--lh-warning) !important; outline-offset: 2px !important; border-radius: 4px; }
+[data-sim-hug] { width: fit-content; max-width: 100%; }
 [data-sim-item][data-sim-hit] { outline-offset: -1px !important; border-radius: 8px; }
 `;
 
 /** Siblings that share a class read as a list of cards. */
 function isItem(element: Element): boolean {
 	return !!element.className && element.children.length > 0 && /^(?:div|article|section|li)$/i.test(element.tagName)
-		&& [element.previousElementSibling, element.nextElementSibling].some(near => near?.tagName === element.tagName && near.className === element.className);
+		&& [element.previousElementSibling, element.nextElementSibling].some(near => near?.tagName === element.tagName && [...element.classList].some(name => near.classList.contains(name)));
 }
 
 export function drawPage(target: ShadowRoot, page: Document, frame: Pick<WebFrame, "hits" | "styles">): void {
 	const owner = target.ownerDocument;
 	const order = new Map(elementsOf(page).map((element, index) => [element, index]));
 	const hits = new Set(frame.hits);
+	const plain = !frame.styles.length && !page.querySelector("[style]");
 	const copy = (source: Element): Element | null => {
 		const tag = source.tagName.toLowerCase();
 		if (HIDDEN.has(tag) || !/^[a-z][a-z0-9-]*$/.test(tag)) return null;
@@ -136,7 +174,12 @@ export function drawPage(target: ShadowRoot, page: Document, frame: Pick<WebFram
 		}
 		if (FOCUSABLE.has(tag)) element.setAttribute("tabindex", "-1");
 		if (isItem(source)) element.setAttribute("data-sim-item", "");
-		if (hits.has(order.get(source)!)) element.setAttribute("data-sim-hit", "");
+		if (hits.has(order.get(source)!)) {
+			element.setAttribute("data-sim-hit", "");
+			// Outline the words, not the empty rest of their row. Never on a page
+			// that sets its own styles: there the box is what matters.
+			if (plain && /^(?:h[1-6]|p)$/.test(tag)) element.setAttribute("data-sim-hug", "");
+		}
 		for (const child of [...source.childNodes]) {
 			if (child.nodeType === 3) element.append(owner.createTextNode(child.nodeValue ?? ""));
 			else if (child.nodeType === 1) { const node = copy(child as Element); if (node) element.append(node); }
