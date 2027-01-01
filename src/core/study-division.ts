@@ -17,7 +17,7 @@ export const MAX_STUDY_NAME = 120;
 
 const studySessionSchema = Type.Object({
 	id: Type.String({ minLength: 1, maxLength: 64, description: "Short unique id, used only by `after` in this call." }),
-	title: Type.String({ minLength: 1, maxLength: MAX_STUDY_NAME, description: "Session title in the learner's language. No numbering: the order already shows." }),
+	title: Type.String({ minLength: 1, maxLength: MAX_STUDY_NAME, description: "Session title in the learner's language, short enough for one sidebar line (about 40 characters). No numbering: the order already shows." }),
 	teaches: Type.String({ minLength: 1, maxLength: 2000, description: "What this session covers: every topic from the learner's material that belongs here, plus any files or links they tied to those topics." }),
 	after: Type.Optional(Type.Array(Type.String(), { description: "Ids of earlier sessions this one builds on directly. Omit when it can be studied on its own." })),
 	practice: Type.Optional(Type.Boolean({ description: "true makes it a practice session (problems) instead of a lesson. Only when the learner asked for practice." })),

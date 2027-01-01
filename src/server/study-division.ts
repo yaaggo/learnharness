@@ -23,7 +23,7 @@ export interface StudyDivisionDeps {
 	readDirectory(): SourceDirectory;
 	/** A turn, compaction or deletion that owns the conversation's record. */
 	isBusy(chatId: string): boolean;
-	/** The new-session default model, as every other new session gets. */
+	/** The new-session default, when the divided conversation has no model of its own. */
 	newSessionSettings(): ChatSettings | undefined;
 }
 
@@ -68,7 +68,8 @@ export function createStudyDivisionService(deps: StudyDivisionDeps) {
 		requireFolderScopesUnchanged({ organization, sources: [...directory.sources, ...[...sessionIds.values()].filter((id) => !existing.has(id))
 			.map((id) => ({ id, kind: "chat" as const, label: null, createdAt: null }))] });
 
-		const settings = deps.newSessionSettings();
+		// The learner chose this conversation's model for this study.
+		const settings = origin.settings?.model ? origin.settings : deps.newSessionSettings();
 		const made: string[] = [];
 		try {
 			plan.sessions.forEach((session, index) => {

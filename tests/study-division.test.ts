@@ -159,6 +159,13 @@ describe("creating a divided study", () => {
 		assert.equal(messagesOf(origin).length, messages);
 	});
 
+	it("sessions keep the model chosen in the divided conversation", () => {
+		const origin = conversation(undefined, "call_model"), chosen = { model: { provider: "chosen", id: "tutor" }, thinkingLevel: "high" as const };
+		stores.chatStore.saveSettings(origin, chosen);
+		const result = service().create(origin, { ...requestFor(study(), "call_model"), title: "Model" });
+		assert.deepEqual(stores.chatStore.getChat(result.sessions[3]!.id)!.settings, chosen);
+	});
+
 	it("a failure while creating leaves nothing behind, and a retry completes", () => {
 		const origin = conversation(undefined, "call_fail"), request = { ...requestFor(study(), "call_fail"), title: "Fail" };
 		const before = snapshot();

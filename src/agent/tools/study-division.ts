@@ -5,7 +5,7 @@ import { invalidInputResult, serverExecute } from "../tool-execute.ts";
 import { withArgumentHeal } from "./heal.ts";
 
 const SHOWN_TEXT = "The learner now sees the division as a card they can edit. Nothing exists yet: only the learner creates the sessions, from that card. " +
-	"Tell them in one short sentence to review it there, then end your turn. Don't repeat the division and don't start teaching.";
+	"Point them to it in one short sentence, said once, and end your turn. Don't repeat the division and don't start teaching.";
 
 const show = serverExecute(STUDY_DIVISION_TOOL, studyDivisionInputSchema, () => ({ text: SHOWN_TEXT, details: { ok: true } }));
 
