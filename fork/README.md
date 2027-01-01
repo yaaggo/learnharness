@@ -8,7 +8,8 @@ Base: [amosblomqvist/learnharness](https://github.com/amosblomqvist/learnharness
 ## O que muda em relação ao original
 
 - **Divisão de estudos**: diante de um assunto grande, o professor oferece dividir em pastas e sessões. Nada é criado antes de o aluno confirmar no cartão. Para desligar: Configurações → Agente → Divisão de estudos. Funcionamento em `docs/architecture.md`.
-- **Simulações de código**: em aulas e exercícios de código, o professor mostra o código agindo passo a passo numa página, lista, servidor ou tabela. O app calcula os resultados, e numa pergunta a execução só é liberada depois da resposta. Para desligar: Configurações → Agente → Simulações de código. Funcionamento em `docs/architecture.md`.
+- **Simulações de código**: em aulas e exercícios de código, o professor mostra o código agindo passo a passo numa página, lista, servidor ou tabela. O app calcula os resultados, e numa pergunta a execução só é liberada depois da resposta. Para desligar: Configurações → Agente → Simulações. Funcionamento em `docs/architecture.md`.
+- **Gráficos e experimentos**: em qualquer matéria, o professor escreve a regra e o app desenha a curva, com controles para mexer; numa pergunta, você desenha como acha que continua. Em temas como atenção e memória, ele pode oferecer um teste curto (Stroop, escolha rápida, sequência, lista de palavras). O resultado fica na sessão e vai ao professor com a próxima mensagem. Para desligar os testes: Configurações → Agente → Experimentos em você.
 - **Atualizações**: o app instalado procura versões novas nas releases deste repositório.
 
 ## Instalar
