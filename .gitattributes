@@ -1,0 +1,2 @@
+# Gerados e comparados byte a byte por tests/plugin-api-reference.test.ts.
+docs/plugin-api/*.md text eol=lf
