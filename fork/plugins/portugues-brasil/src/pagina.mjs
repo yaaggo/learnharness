@@ -27,6 +27,8 @@ export function criarPagina({ raiz, traduzir, desconhecido }) {
 	let observador = null;
 
 	function ehConteudo(el) {
+		// Rótulos que o próprio app põe no meio da aula (simulações de código).
+		if (el.closest?.("[data-lh-interface]")) return false;
 		const c = el.closest?.(CONTEUDO);
 		if (!c) return false;
 		// Botões do app dentro de um bloco de conteúdo (copiar, baixar…) são interface.

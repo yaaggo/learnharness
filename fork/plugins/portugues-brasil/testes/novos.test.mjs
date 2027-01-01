@@ -46,3 +46,14 @@ test("falha não repete na mesma abertura nem perde as frases", async () => {
 	const c = await abrir(p); await new Promise((r) => setTimeout(r, 150));
 	assert.deepEqual(c.pedidos.map((x) => x.n), [40]); c.fechar();
 });
+
+test("traduz os rótulos do app dentro da aula, nunca a aula", async () => {
+	const { parseHTML } = await import("linkedom");
+	const { criarPagina } = await import("../src/pagina.mjs");
+	const { criarTradutor } = await import("../src/motor.mjs");
+	const { document, MutationObserver } = parseHTML('<html><body><div class="lh-prose"><p>server</p><span data-lh-interface>server</span><span data-lh-interface>3 found</span><button>Next</button></div></body></html>');
+	globalThis.MutationObserver ??= MutationObserver;
+	const dic = JSON.parse(fs.readFileSync(new URL("./dicionario.json", import.meta.url)));
+	criarPagina({ raiz: document.body, traduzir: criarTradutor(dic) }).ligar();
+	assert.deepEqual([...document.querySelectorAll("p,span,button")].map((n) => n.textContent), ["server", "servidor", "3 encontrados", "Próximo"]);
+});
